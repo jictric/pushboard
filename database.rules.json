@@ -1,0 +1,121 @@
+// ---------------------------------------------------------------------------
+// pushboard: Realtime Database security rules
+//
+// Every access check lives here, not in the browser. The rules are not
+// filters: a read is either allowed as a whole or refused as a whole. That is
+// why checkmarks and amounts live in separate paths.
+//
+// Recurring pieces, written out in full because the rules language has no
+// functions:
+//
+//   Own email key: auth.token.email.toLowerCase().replace('.', ',')
+//     Keys cannot contain dots, so memberships are stored under the email
+//     with every "." replaced by ",".
+//
+//   Member of $cid: signed in, email verified, and
+//     memberships/<own email key>/$cid exists.
+//
+//   Me ($memberId): the same, and that membership names $memberId.
+//
+//   Week open: weeks/$week/start <= now < weeks/$week/revealAt
+//   Week revealed: now >= weeks/$week/revealAt
+//     The weeks are precomputed per challenge (tools/new-challenge.mjs), so
+//     daylight saving time is already in the numbers.
+//
+// The Firebase console and CLI bypass these rules. Challenges and
+// memberships are only ever written there, never by the app.
+// ---------------------------------------------------------------------------
+{
+  "rules": {
+
+    // memberships/<email key>/<challenge id> = "<member id>"
+    // Each person reads only their own key: which challenges they are in.
+    "memberships": {
+      "$emailKey": {
+        ".read": "auth != null && auth.token.email_verified == true && $emailKey == auth.token.email.toLowerCase().replace('.', ',')"
+      }
+    },
+
+    // challenges/<challenge id> = name, unit, members, weeks, rules, ...
+    "challenges": {
+      "$cid": {
+        ".read": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).exists()"
+      }
+    },
+
+    // checkins/<challenge id>/<week>/<member id> = server time of the check-in
+    //
+    // The checkmark. Readable by all members right away. Written only by the
+    // member, only during that week, only with the server time. It can be
+    // removed again within the week, but only once the member has no entries
+    // left in it.
+    "checkins": {
+      "$cid": {
+        ".read": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).exists()",
+        "$week": {
+          "$memberId": {
+            ".write": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).val() == $memberId && root.child('challenges/' + $cid + '/weeks/' + $week + '/start').val() <= now && now < root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && ((newData.exists() && !data.exists()) || (!newData.exists() && !newData.parent().parent().parent().parent().child('entries/' + $cid + '/' + $week + '/' + $memberId).exists()))",
+            ".validate": "newData.val() == now"
+          }
+        }
+      }
+    },
+
+    // entries/<challenge id>/<week>/<member id>/<entry id> = one entry
+    "entries": {
+      "$cid": {
+        "$week": {
+          // The whole week, for all members, from the reveal on.
+          ".read": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).exists() && now >= root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val()",
+
+          "$memberId": {
+            // Your own entries, always.
+            ".read": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).val() == $memberId",
+
+            "$entryId": {
+              // Who and when. Only your own entries, and nothing once an entry
+              // is removed. While the week is open: create, change and delete.
+              // After the reveal: only change entries that exist, never
+              // delete them.
+              ".write": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).val() == $memberId && !data.child('removedAt').exists() && ((root.child('challenges/' + $cid + '/weeks/' + $week + '/start').val() <= now && now < root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val()) || (now >= root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && data.exists() && newData.exists()))",
+
+              // What. Runs for every write that leaves an entry behind.
+              //
+              // 1. A new entry needs the member's check-in for the week, in
+              //    the same write if there is none yet.
+              // 2. While the week is open, changes leave no trace: no
+              //    editedAt, no removedAt.
+              // 3. After the reveal, an edit of amount or source must set
+              //    editedAt to the server time, and editedAt cannot be taken
+              //    away again. Removing sets removedAt and changes nothing
+              //    else. A removed entry is frozen by the .write rule above.
+              ".validate": "newData.hasChildren(['amount', 'source', 'createdAt']) && (data.exists() || newData.parent().parent().parent().parent().parent().child('checkins/' + $cid + '/' + $week + '/' + $memberId).exists()) && ((now < root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && !newData.child('editedAt').exists() && !newData.child('removedAt').exists()) || (now >= root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && (!data.child('editedAt').exists() || newData.child('editedAt').exists()) && ((newData.child('removedAt').exists() && newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val() && newData.child('editedAt').val() == data.child('editedAt').val()) || (!newData.child('removedAt').exists() && ((newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val()) || newData.child('editedAt').val() == now)))))",
+
+              // Hundredths of the challenge unit as a whole number:
+              // 1250 is 12.50 €. Floats could not be checked for "at most
+              // two decimals" here, since 0.29 * 100 is 28.999...
+              "amount": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= root.child('challenges/' + $cid + '/maxAmount').val() * 100"
+              },
+              "source": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')"
+              },
+              "createdAt": {
+                ".validate": "(!data.exists() && newData.val() == now) || (data.exists() && newData.val() == data.val())"
+              },
+              "editedAt": {
+                ".validate": "newData.isNumber() && (newData.val() == now || newData.val() == data.val())"
+              },
+              "removedAt": {
+                ".validate": "newData.val() == now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
