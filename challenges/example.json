@@ -1,0 +1,21 @@
+{
+  "id": "side-income-2027",
+  "name": "Side income 2027",
+  "description": "Who earns more on the side in 2027?",
+  "unit": "€",
+  "timeZone": "Europe/Berlin",
+  "start": "2027-01-04 00:00",
+  "end": "2027-12-26 18:00",
+  "reveal": { "day": "sunday", "time": "18:00" },
+  "minWeekHours": 24,
+  "maxAmount": 100000,
+  "rules": [
+    "Money from your regular job doesn't count.",
+    "Every euro has to come from something you built or do independently.",
+    "Revenue counts. If you put real money into a project (ads, materials, stock), enter only what is left after those costs. Small everyday costs like fuel don't count."
+  ],
+  "members": [
+    { "id": "alice", "name": "Alice", "email": "alice@example.com" },
+    { "id": "bob", "name": "Bob", "email": "bob@example.com" }
+  ]
+}
