@@ -855,13 +855,16 @@ ol {
   white-space: nowrap;
 }
 
+/* The tight line height above suits the digits, but the tail of a y or g
+   ("1 day", "1 Tag") hangs about a fifth of the big size below it. This
+   much space keeps it clear of the hours, at every size. */
 .countdown-rest {
-  margin-top: 6px;
+  margin-top: 0.6em;
   font-size: 30px;
 }
 
 .tiles {
-  margin-top: 24px;
+  margin-top: 16px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
@@ -879,7 +882,7 @@ ol {
 
 /* Three or more people: a tighter week, so it still fits one screen. */
 .tiles:has(> :nth-child(3)) {
-  margin-top: 16px;
+  margin-top: 12px;
   gap: 8px;
 }
 
@@ -892,7 +895,7 @@ ol {
 }
 
 .week:has(.tiles > :nth-child(3)) .countdown-label {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .week:has(.tiles > :nth-child(3)) .countdown-big {
