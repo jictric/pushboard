@@ -1,14 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Two people side by side under the floodlight. The bars stay inside the
-       safe zone of a maskable icon, so Android can crop it to any shape. -->
+  <!-- Two chevrons pushing up under the floodlight. They stay inside the safe
+       zone of a maskable icon, so Android can crop it to any shape. -->
   <defs>
-    <radialGradient id="light" cx="256" cy="-60" r="430" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.26" />
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    <radialGradient id="light" cx="256" cy="-72" r="461" gradientUnits="userSpaceOnUse"
+      gradientTransform="matrix(1 0 0 0.8 0 -14.4)">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28" />
+      <stop offset="0.72" stop-color="#ffffff" stop-opacity="0" />
     </radialGradient>
   </defs>
   <rect width="512" height="512" fill="#070707" />
   <rect width="512" height="512" fill="url(#light)" />
-  <rect x="150" y="150" width="96" height="262" rx="20" fill="#E8742A" />
-  <rect x="266" y="222" width="96" height="190" rx="20" fill="#3C97EE" />
+  <g fill="none" stroke="#f5f5f5" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M140 262 256 146 372 262" />
+    <path d="M140 382 256 266 372 382" stroke-opacity="0.32" />
+  </g>
 </svg>
