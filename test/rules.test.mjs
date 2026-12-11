@@ -21,6 +21,13 @@ setLogLevel("error");
 const DAY = 24 * 60 * 60 * 1000;
 const SERVER_TIME = { ".sv": "timestamp" };
 
+// A time from the device instead of the server. A minute off, because the
+// emulator runs on the same clock and could match Date.now() to the
+// millisecond.
+function deviceTime() {
+  return Date.now() - 60 * 1000;
+}
+
 // alice and bob are members of c1. bob's email has several dots, which the
 // rules have to turn into commas. carol is only in c2, dave in nothing.
 const USERS = {
@@ -218,7 +225,7 @@ describe("check-ins", () => {
   });
 
   it("refuses a time from the device", async () => {
-    await assertFails(as("alice").ref("checkins/c1/w02/alice").set(Date.now()));
+    await assertFails(as("alice").ref("checkins/c1/w02/alice").set(deviceTime()));
     await assertFails(as("alice").ref("checkins/c1/w02/alice").set(true));
   });
 
@@ -301,7 +308,7 @@ describe("entries in the open week", () => {
 
   it("need the server time as creation time", async () => {
     const db = as("bob");
-    await assertFails(db.ref("entries/c1/w02/bob/b3").set(entry({ createdAt: Date.now() })));
+    await assertFails(db.ref("entries/c1/w02/bob/b3").set(entry({ createdAt: deviceTime() })));
     await assertFails(db.ref("entries/c1/w02/bob/b3").set(entry({ createdAt: null })));
   });
 
@@ -377,7 +384,7 @@ describe("entries after the reveal", () => {
     await assertFails(db.ref("entries/c1/w01/alice/a1").update({ amount: 6000 }));
     await assertFails(db.ref("entries/c1/w01/alice/a1").update({ source: "Tutor" }));
     await assertFails(
-      db.ref("entries/c1/w01/alice/a1").update({ amount: 6000, editedAt: Date.now() }),
+      db.ref("entries/c1/w01/alice/a1").update({ amount: 6000, editedAt: deviceTime() }),
     );
     await assertSucceeds(
       db.ref("entries/c1/w01/alice/a1").update({ amount: 6000, editedAt: SERVER_TIME }),
@@ -396,7 +403,7 @@ describe("entries after the reveal", () => {
 
   it("can be removed, which keeps amount and source", async () => {
     const db = as("alice");
-    await assertFails(db.ref("entries/c1/w01/alice/a1").update({ removedAt: Date.now() }));
+    await assertFails(db.ref("entries/c1/w01/alice/a1").update({ removedAt: deviceTime() }));
     await assertFails(
       db.ref("entries/c1/w01/alice/a1").update({ removedAt: SERVER_TIME, amount: 1 }),
     );
