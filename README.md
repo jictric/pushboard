@@ -69,13 +69,20 @@ Challenges and their members live in the database, not in the repo.
 
 ### 5. Cloudflare Pages
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com): **Workers & Pages > Create > Pages**,
-   connect your GitHub account and pick your copy of the repo.
-2. Build settings:
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com): **Workers & Pages > Create > Pages >
+   Import an existing Git repository**. Make sure it is **Pages**: the same menu also creates
+   Workers, which don't work here (see [Troubleshooting](#troubleshooting)).
+2. Connect your GitHub account and pick your copy of the repo. Cloudflare connects through the
+   GitHub app **Cloudflare Workers and Pages**. If it has access to **Only select repositories**,
+   your copy has to be in that list.
+3. The project name sets the address, `https://<name>.pages.dev`. If the name is taken, Cloudflare
+   adds something to it. Use the address Cloudflare actually shows from here on.
+4. Build settings:
+   - Production branch: `main`
    - Framework preset: **None**
    - Build command: `node tools/write-config.mjs`
    - Build output directory: `public`
-3. Environment variables, from step 1.4:
+5. Environment variables, from step 1.4:
 
    | Variable                | Value from `firebaseConfig` |
    | ----------------------- | --------------------------- |
@@ -85,11 +92,41 @@ Challenges and their members live in the database, not in the repo.
    | `FIREBASE_PROJECT_ID`   | `projectId`                 |
    | `FIREBASE_APP_ID`       | `appId`                     |
 
-   The build writes them into `public/config.js`, so the Firebase settings never end up in the repo.
-4. **Save and Deploy**. The app is then at `https://<name>.pages.dev`.
-5. Back in Firebase: **Authentication > Settings > Authorized domains > Add domain**, and add
-   `<name>.pages.dev` (and your own domain, if you add one later). Without it, Google sign-in is
-   refused.
+   Plain text variables are enough, they don't need to be secrets: the Firebase web config isn't
+   secret, the database rules protect the data. The build writes the values into `public/config.js`,
+   so they never end up in the repo. That also means a change only takes effect with the next build:
+   after changing a variable, choose **Retry deployment** on the latest deployment.
+6. **Save and Deploy**.
+7. Check that it worked:
+   - The build log ends with `Wrote public/config.js`.
+   - `https://<name>.pages.dev/config.js` shows your Firebase values.
+   - The start page shows **Sign in with Google**, not "This copy of pushboard isn't set up yet."
+8. Back in Firebase: **Authentication > Settings > Authorized domains > Add domain**, and add
+   `<name>.pages.dev` as Cloudflare shows it (and your own domain, if you add one later). Without
+   it, Google sign-in is refused. Each deployment also has a preview address like
+   `<hash>.<name>.pages.dev`. That is a domain of its own, so sign-in only works there if you add it
+   too. For everyday use the main address is enough.
+
+From then on every push to `main` deploys by itself, in a fork with your own changes too.
+
+#### Troubleshooting
+
+- **The site shows an old version, or the Pages dashboard says "This project is disconnected from
+  your Git account".** Cloudflare has no access to your repo, so pushes don't start a build. On
+  GitHub: **Settings > Applications > Installed GitHub Apps > Cloudflare Workers and Pages >
+  Configure > Repository access**, and add your copy. Then push a new commit, an empty one if need be
+  (`git commit --allow-empty -m "Deploy"`, then `git push`). **Retry deployment** only builds the
+  same commit again, and Cloudflare doesn't catch up on pushes made while it had no access.
+- **The build fails, and the project has a "Deploy command" (`npx wrangler deploy`) and no
+  `*.pages.dev` address.** It was created as a Worker, not as a Pages project. Delete it and create it
+  again as in step 1, through **Pages > Import an existing Git repository**.
+- **The start page says "This copy of pushboard isn't set up yet."** There is no `config.js`, so the
+  build command didn't run. Check that it is `node tools/write-config.mjs` (step 4), then choose
+  **Retry deployment** on the latest deployment. If the build then fails and its log names missing
+  environment variables, add them as in step 5 and retry.
+- **Google sign-in is refused: "Signing in didn't work. Try again.", and the browser console shows
+  `auth/unauthorized-domain`.** The address isn't one of Firebase's authorized domains. Add it as in
+  step 8, exactly as it appears in the address bar.
 
 ### 6. On the iPhone
 
