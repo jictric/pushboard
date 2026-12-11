@@ -7,7 +7,9 @@
 // with their own small life, so typing or a running reveal is never
 // interrupted by a re-render behind them.
 //
-// Routes: #week (the start), #board, #history, #settings.
+// Routes: #week (the start), #board, #history, #settings. Week, Board and
+// History sit side by side in one strip, so a swipe can move between them
+// (swipe.js); Settings stands on its own.
 // ---------------------------------------------------------------------------
 
 import {
@@ -33,6 +35,7 @@ import { language, setLanguage, t } from "./i18n.js";
 import { memberList, sourceBreakdown, sourceSuggestions, standings, timeline, weekList } from "./model.js";
 import { closeReveal, openReveal } from "./reveal.js";
 import { closeSheet, openSheet } from "./sheet.js";
+import { createPager } from "./swipe.js";
 import { leaderInfo, tabbar } from "./ui.js";
 import { renderBoard } from "./views/board.js";
 import { renderHistory } from "./views/history.js";
@@ -41,6 +44,8 @@ import { renderError, renderLoading, renderNotMember, renderSetupMissing, render
 import { countdownInfo, renderWeek } from "./views/week.js";
 
 const ROUTES = new Set(["week", "board", "history", "settings"]);
+// The screens of the strip, in the order of the tab bar.
+const PAGES = ["week", "board", "history"];
 const PLAIN_GLOW = "rgba(255, 255, 255, 0.09)";
 const RETRY = 3000;
 
@@ -305,8 +310,57 @@ function paint(screen, { tabs = "", glow = PLAIN_GLOW, title = "" } = {}) {
   root.innerHTML = html;
   lastHtml = html;
   lastRoute = current;
+  lastPages = null;
   if (sameRoute && scroll) root.querySelector(".view").scrollTop = scroll;
   if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
+}
+
+// The html of each screen in the strip and of its tab bar, while it is up.
+let lastPages = null;
+let lastTabs = "";
+
+const pager = createPager(root, {
+  count: PAGES.length,
+  go: (index) => {
+    if (route() !== PAGES[index]) location.hash = `#${PAGES[index]}`;
+  },
+});
+
+// Week, Board and History, side by side. Each screen keeps its own scroll
+// position and is only re-rendered when it changed; the ones not on screen
+// are inert, so taps, the keyboard and screen readers skip them.
+function paintPages(screens, current, { tabs, glow, title }) {
+  root.style.setProperty("--glow", glow);
+  document.title = `${title} · pushboard`;
+  let strip = root.querySelector(":scope > .pager > .pages");
+  if (!lastPages || !strip) {
+    const views = PAGES.map((id) => `<main class="view" data-page="${id}"></main>`).join("");
+    root.innerHTML = `<div class="pager"><div class="pages">${views}</div></div>${tabs}`;
+    strip = root.querySelector(".pages");
+    lastPages = {};
+    lastTabs = tabs;
+    lastHtml = "";
+    lastRoute = "";
+  }
+  const focused = document.activeElement;
+  PAGES.forEach((id, i) => {
+    if (lastPages[id] === screens[id]) return;
+    const view = strip.children[i];
+    const scroll = view.scrollTop;
+    const focus = view.contains(focused) ? focusSelector(focused) : null;
+    view.innerHTML = screens[id];
+    lastPages[id] = screens[id];
+    if (scroll) view.scrollTop = scroll;
+    if (focus) view.querySelector(focus)?.focus({ preventScroll: true });
+  });
+  if (tabs !== lastTabs) {
+    const bar = root.querySelector(":scope > .tabbar");
+    const focus = bar.contains(focused) ? focusSelector(focused) : null;
+    bar.outerHTML = tabs;
+    lastTabs = tabs;
+    if (focus) root.querySelector(`:scope > .tabbar ${focus}`)?.focus({ preventScroll: true });
+  }
+  pager.show(PAGES.indexOf(current));
 }
 
 function focusSelector(el) {
@@ -334,9 +388,13 @@ function render(now) {
   if (!ctx) return paint(renderLoading());
   lastCtx = ctx;
   const id = route();
-  if (id !== "settings") lastMain = id;
-  const screen = { board: renderBoard, week: renderWeek, history: renderHistory, settings: renderSettings }[id]({ ...ctx, back: lastMain });
-  paint(screen, { tabs: id === "settings" ? "" : tabbar(id), glow: leaderInfo(ctx).glow, title: t(id) });
+  const look = { glow: leaderInfo(ctx).glow, title: t(id) };
+  if (id === "settings") {
+    paint(renderSettings({ ...ctx, back: lastMain }), look);
+    return ctx;
+  }
+  lastMain = id;
+  paintPages({ week: renderWeek(ctx), board: renderBoard(ctx), history: renderHistory(ctx) }, id, { ...look, tabs: tabbar(id) });
   return ctx;
 }
 
@@ -383,7 +441,9 @@ function tick() {
     update();
     return;
   }
-  if (!lastCtx || route() !== "week") return;
+  // Week sits next to the other screens and can be swiped into view, so its
+  // countdown keeps ticking while another screen is up.
+  if (!lastCtx || route() === "settings") return;
   const info = countdownInfo({ ...lastCtx, now });
   if (!info) return;
   for (const el of root.querySelectorAll("[data-countdown]")) {

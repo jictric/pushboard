@@ -228,9 +228,35 @@ ol {
   z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
+  /* Up and down only. Sideways scrollable (overflow-y: auto alone makes it
+     so), each screen would take a sideways swipe for itself. */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--top) max(20px, calc((100% - 390px) / 2)) 16px;
+}
+
+/* Week, Board and History side by side in one strip, one screen wide each.
+   --page says which one is on screen; while a finger drags the strip or it
+   glides to a screen, swipe.js moves it directly. Up and down stays with the
+   browser, sideways is the strip's. */
+.pager {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.pages {
+  display: flex;
+  height: 100%;
+  transform: translate3d(calc(var(--page, 0) * -100%), 0, 0);
+}
+
+.pages > .view {
+  flex: 0 0 100%;
 }
 
 .screen {
@@ -264,6 +290,7 @@ ol {
   color: var(--faint);
   font-size: 13px;
   font-weight: 500;
+  transition: color 0.2s ease;
 }
 
 .tab-item.on {
