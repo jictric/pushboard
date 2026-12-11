@@ -1,0 +1,627 @@
+// ---------------------------------------------------------------------------
+// The app: signing in, keeping the data in sync, routing and taps
+//
+// Data flows one way. Firebase listeners (data.js) write into `state`, every
+// change schedules update(), and update() works out the screen from scratch
+// (model.js) and renders it (views/). The sheet and the reveal are overlays
+// with their own small life, so typing or a running reveal is never
+// interrupted by a re-render behind them.
+//
+// Routes: #board (the start), #week, #history, #settings.
+// ---------------------------------------------------------------------------
+
+import {
+  addEntry,
+  checkIn,
+  connect,
+  deleteEntry,
+  editEntry,
+  onUser,
+  serverNow,
+  signInForDevelopment,
+  signInWithGoogle,
+  signOutUser,
+  undoCheckIn,
+  watchChallenge,
+  watchCheckins,
+  watchMemberships,
+  watchOwnWeek,
+  watchWeek,
+} from "./data.js";
+import { timeLabel } from "./format.js";
+import { memberList, sourceBreakdown, sourceSuggestions, standings, timeline, weekList } from "./model.js";
+import { closeReveal, openReveal } from "./reveal.js";
+import { closeSheet, openSheet } from "./sheet.js";
+import { leaderInfo, tabbar } from "./ui.js";
+import { renderBoard } from "./views/board.js";
+import { renderHistory } from "./views/history.js";
+import { renderSettings } from "./views/settings.js";
+import { renderError, renderLoading, renderNotMember, renderSetupMissing, renderSignIn } from "./views/signin.js";
+import { countdownInfo, renderWeek } from "./views/week.js";
+
+const ROUTES = { board: "Board", week: "Week", history: "History", settings: "Settings" };
+const PLAIN_GLOW = "rgba(255, 255, 255, 0.09)";
+const RETRY = 3000;
+
+const root = document.getElementById("app");
+let config = null;
+
+const state = {
+  user: undefined, // undefined until Firebase knows, then a user or null
+  memberships: undefined, // { <challenge id>: <member id> }
+  challenges: {}, // <challenge id>: challenge, or null when unreadable
+  cid: null, // the challenge on screen
+  checkins: undefined,
+  weekData: {}, // revealed weeks: { <week>: { <member>: { <entry id>: entry } } }
+  ownOpen: undefined, // your own entries of the open week
+  ownKey: null,
+  booted: false, // everything was loaded once for this challenge
+  signInError: "",
+  fatal: "",
+  ui: { boardTab: "total", historyOpen: null },
+};
+
+// Firebase listeners, each a function that stops it.
+const subs = {
+  memberships: null,
+  challenges: new Map(),
+  cid: null,
+  checkins: null,
+  weeks: new Map(),
+  own: null,
+  ownKey: null,
+  retryAt: new Map(),
+};
+
+const storage = {
+  get(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Private browsing: forgetting is fine.
+    }
+  },
+};
+
+function route() {
+  const id = location.hash.slice(1);
+  return id in ROUTES ? id : "board";
+}
+
+// ---------------------------------------------------------------------------
+// Listeners
+// ---------------------------------------------------------------------------
+
+function stopChallengeData() {
+  subs.checkins?.();
+  subs.checkins = null;
+  for (const stop of subs.weeks.values()) stop();
+  subs.weeks.clear();
+  subs.own?.();
+  subs.own = null;
+  subs.ownKey = null;
+  subs.retryAt.clear();
+  subs.cid = null;
+  Object.assign(state, { checkins: undefined, weekData: {}, ownOpen: undefined, ownKey: null, booted: false });
+  state.ui = { boardTab: state.ui.boardTab, historyOpen: null };
+}
+
+function stopAll() {
+  stopChallengeData();
+  subs.memberships?.();
+  subs.memberships = null;
+  for (const stop of subs.challenges.values()) stop();
+  subs.challenges.clear();
+  Object.assign(state, { memberships: undefined, challenges: {}, cid: null });
+}
+
+// A refused read is retried a little later: at the moment of a reveal the
+// server clock can be a moment behind ours.
+function refused(key) {
+  return (error) => {
+    console.warn(`Read refused: ${key}`, error?.message ?? error);
+    subs.retryAt.set(key, Date.now() + RETRY);
+    if (key === "checkins") subs.checkins = null;
+    else if (key === "own") {
+      subs.own = null;
+      subs.ownKey = null;
+    } else subs.weeks.delete(key);
+    setTimeout(schedule, RETRY + 50);
+  };
+}
+
+const waiting = (key) => (subs.retryAt.get(key) ?? 0) > Date.now();
+
+function syncChallenges() {
+  const ids = Object.keys(state.memberships ?? {});
+  for (const [id, stop] of subs.challenges) {
+    if (!ids.includes(id)) {
+      stop();
+      subs.challenges.delete(id);
+      delete state.challenges[id];
+    }
+  }
+  for (const id of ids) {
+    if (subs.challenges.has(id)) continue;
+    subs.challenges.set(
+      id,
+      watchChallenge(
+        id,
+        (value) => {
+          state.challenges[id] = value;
+          schedule();
+        },
+        () => {
+          state.challenges[id] = null;
+          schedule();
+        },
+      ),
+    );
+  }
+}
+
+// Listens to what the challenge on screen needs right now: the check-ins,
+// every revealed week, and your own entries of the open week.
+function syncChallengeData(now) {
+  const cid = state.cid;
+  if (subs.cid !== cid) stopChallengeData();
+  const challenge = cid && state.challenges[cid];
+  if (!challenge) return;
+  subs.cid = cid;
+  const me = state.memberships[cid];
+  const time = timeline(weekList(challenge), now);
+
+  if (!subs.checkins && !waiting("checkins")) {
+    subs.checkins = watchCheckins(
+      cid,
+      (value) => {
+        state.checkins = value ?? {};
+        schedule();
+      },
+      refused("checkins"),
+    );
+  }
+
+  for (const week of time.revealed) {
+    if (subs.weeks.has(week.key) || waiting(week.key)) continue;
+    subs.weeks.set(
+      week.key,
+      watchWeek(
+        cid,
+        week.key,
+        (value) => {
+          state.weekData[week.key] = value ?? {};
+          schedule();
+        },
+        refused(week.key),
+      ),
+    );
+  }
+
+  const openKey = time.open?.key ?? null;
+  if (subs.ownKey !== openKey) {
+    subs.own?.();
+    subs.own = null;
+    subs.ownKey = null;
+    state.ownOpen = undefined;
+    state.ownKey = null;
+  }
+  if (openKey && !subs.own && !waiting("own")) {
+    subs.ownKey = openKey;
+    subs.own = watchOwnWeek(
+      cid,
+      openKey,
+      me,
+      (value) => {
+        state.ownOpen = value ?? {};
+        state.ownKey = openKey;
+        schedule();
+      },
+      refused("own"),
+    );
+  }
+}
+
+// The challenge on screen: the one picked last, else one that is running.
+function pickChallenge(now) {
+  const ids = Object.keys(state.memberships ?? {}).sort();
+  if (ids.includes(state.cid)) return state.cid;
+  const stored = storage.get("pushboard:challenge");
+  if (ids.includes(stored) && state.challenges[stored]) return stored;
+  const readable = ids.filter((id) => state.challenges[id]);
+  return readable.find((id) => timeline(weekList(state.challenges[id]), now).phase === "open") ?? readable[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// From state to screen
+// ---------------------------------------------------------------------------
+
+function buildContext(now) {
+  const cid = state.cid;
+  const challenge = state.challenges[cid];
+  if (!challenge) return null;
+  const me = state.memberships[cid];
+  const members = memberList(challenge, me);
+  const weeks = weekList(challenge);
+  const full = timeline(weeks, now);
+
+  // A week counts as revealed on screen once its entries are here, so the
+  // totals never show a revealed week as empty.
+  const revealed = [];
+  for (const week of full.revealed) {
+    if (!(week.key in state.weekData)) break;
+    revealed.push(week);
+  }
+  const ownReady = !full.open || state.ownKey === full.open.key;
+  const ready = state.checkins !== undefined && revealed.length === full.revealed.length && ownReady;
+  if (ready) state.booted = true;
+  if (!state.booted) return null;
+
+  const time = { ...full, revealed };
+  return {
+    cid,
+    challenge,
+    challenges: state.challenges,
+    me,
+    members,
+    weeks,
+    time,
+    now,
+    standings: standings(members, revealed, state.weekData),
+    sources: challenge.source ? sourceBreakdown(members, revealed, state.weekData) : {},
+    checkins: state.checkins ?? {},
+    ownOpen: ownReady ? (state.ownOpen ?? {}) : {},
+    weekData: state.weekData,
+    ui: state.ui,
+    user: state.user,
+  };
+}
+
+let lastHtml = "";
+let lastRoute = "";
+let lastCtx = null;
+
+// Re-renders only what changed, keeping the scroll position and the focus.
+function paint(html, { glow = PLAIN_GLOW, title = "" } = {}) {
+  root.style.setProperty("--glow", glow);
+  document.title = title ? `${title} · pushboard` : "pushboard";
+  if (html === lastHtml) return;
+  const current = route();
+  const sameRoute = current === lastRoute;
+  const scroller = document.scrollingElement;
+  const scroll = scroller.scrollTop;
+  const focus = focusSelector(document.activeElement);
+  root.innerHTML = html;
+  lastHtml = html;
+  lastRoute = current;
+  if (sameRoute) scroller.scrollTop = scroll;
+  else scroller.scrollTop = 0;
+  if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
+}
+
+function focusSelector(el) {
+  if (!(el instanceof HTMLElement) || !root.contains(el)) return null;
+  const attrs = ["action", "arg", "id", "week"]
+    .filter((name) => el.dataset[name] !== undefined)
+    .map((name) => `[data-${name}="${CSS.escape(el.dataset[name])}"]`)
+    .join("");
+  if (attrs) return attrs;
+  const href = el.getAttribute("href");
+  return href ? `a[href="${CSS.escape(href)}"]` : null;
+}
+
+function render(now) {
+  lastCtx = null;
+  if (state.fatal) return paint(renderError({ message: state.fatal }));
+  if (state.user === undefined) return paint(renderLoading());
+  if (!state.user) return paint(renderSignIn({ error: state.signInError, devAccounts: config?.emulator ? config.devAccounts : null }));
+  if (state.memberships === undefined) return paint(renderLoading());
+  const ids = Object.keys(state.memberships);
+  if (!ids.length) return paint(renderNotMember({ email: state.user.email }));
+  if (ids.some((id) => !(id in state.challenges))) return paint(renderLoading());
+
+  const ctx = buildContext(now);
+  if (!ctx) return paint(renderLoading());
+  lastCtx = ctx;
+  const id = route();
+  const screen = { board: renderBoard, week: renderWeek, history: renderHistory, settings: renderSettings }[id](ctx);
+  const tabs = id === "settings" ? "" : tabbar(id);
+  paint(`<main class="view">${screen}</main>${tabs}`, { glow: leaderInfo(ctx).glow, title: ROUTES[id] });
+  return ctx;
+}
+
+let pending = 0;
+function schedule() {
+  if (!pending) pending = setTimeout(update, 16);
+}
+
+function update() {
+  clearTimeout(pending);
+  pending = 0;
+  const now = serverNow();
+  try {
+    if (state.user && state.memberships) {
+      state.cid = pickChallenge(now);
+      syncChallengeData(now);
+    }
+    const ctx = render(now);
+    if (ctx) autoReveal(ctx);
+  } catch (error) {
+    console.error(error);
+    state.fatal = error?.message ?? String(error);
+    paint(renderError({ message: state.fatal }));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The clock: the countdown ticks, and a reveal or a new week re-renders
+// ---------------------------------------------------------------------------
+
+function timelineKey(now) {
+  const challenge = state.challenges[state.cid];
+  if (!challenge) return "";
+  const time = timeline(weekList(challenge), now);
+  return `${time.phase}|${time.revealed.length}|${time.open?.key ?? ""}`;
+}
+
+let lastTimeline = "";
+function tick() {
+  const now = serverNow();
+  const key = timelineKey(now);
+  if (key !== lastTimeline) {
+    lastTimeline = key;
+    update();
+    return;
+  }
+  if (!lastCtx || route() !== "week") return;
+  const info = countdownInfo({ ...lastCtx, now });
+  if (!info) return;
+  for (const el of root.querySelectorAll("[data-countdown]")) {
+    const value = info[el.dataset.countdown];
+    if (el.textContent !== value) el.textContent = value;
+    el.hidden = !value;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The reveal plays by itself once for every week nobody has seen on this
+// device yet; History can replay any week.
+// ---------------------------------------------------------------------------
+
+const overlayOpen = () => document.body.classList.contains("reveal-open") || document.body.classList.contains("sheet-open");
+
+function autoReveal(ctx) {
+  if (overlayOpen() || document.hidden || route() === "settings") return;
+  const last = ctx.time.revealed.at(-1);
+  if (!last) return;
+  const key = `pushboard:${ctx.cid}:seen`;
+  const seen = storage.get(key);
+  if (seen && seen >= last.key) return;
+  storage.set(key, last.key);
+  playReveal(ctx, last.key);
+}
+
+function playReveal(ctx, weekKey) {
+  const index = ctx.time.revealed.findIndex((w) => w.key === weekKey);
+  if (index < 0) return;
+  openReveal({
+    challenge: ctx.challenge,
+    members: ctx.members,
+    standings: ctx.standings,
+    week: ctx.time.revealed[index],
+    index,
+    onBoard: () => {
+      if (route() !== "board") location.hash = "#board";
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Writes. Firebase applies them on screen at once and sends them when it can;
+// if the rules refuse one, a toast says so.
+// ---------------------------------------------------------------------------
+
+let toastTimer = 0;
+function toast(message) {
+  let el = document.querySelector(".toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "toast";
+    el.setAttribute("role", "status");
+    document.body.append(el);
+  }
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 5000);
+}
+
+async function save(write, { week, open }) {
+  try {
+    await write;
+  } catch (error) {
+    console.error(error);
+    const zone = state.challenges[state.cid]?.timeZone;
+    if (open && week.revealAt <= serverNow()) {
+      toast(`Not saved: week ${week.n} closed at ${timeLabel(week.revealAt, zone)}. Add it again and it counts for this week.`);
+    } else {
+      toast("Not saved. Check your connection and try again.");
+    }
+  }
+}
+
+function newEntry(ctx) {
+  const week = ctx.time.open;
+  if (!week) return;
+  const { cid, me } = ctx;
+  openSheet({
+    challenge: ctx.challenge,
+    members: ctx.members,
+    week,
+    suggestions: suggestions(ctx),
+    onSubmit: ({ amount, source }) =>
+      save(addEntry({ cid, week: week.key, me, amount, source, checkedIn: Boolean(ctx.checkins[week.key]?.[me]) }), { week, open: true }),
+  });
+}
+
+function changeEntry(ctx, weekKey, id) {
+  const week = ctx.weeks.find((w) => w.key === weekKey);
+  if (!week) return;
+  const { cid, me } = ctx;
+  const revealed = week.revealAt <= serverNow();
+  const open = ctx.time.open?.key === weekKey;
+  const entry = open ? state.ownOpen?.[id] : state.weekData[weekKey]?.[me]?.[id];
+  if (!entry || (!revealed && !open)) return;
+  openSheet({
+    challenge: ctx.challenge,
+    members: ctx.members,
+    week,
+    entry: { id, ...entry },
+    revealed,
+    suggestions: suggestions(ctx),
+    onSubmit: ({ amount, source }) => save(editEntry({ cid, week: weekKey, me, id, amount, source, revealed }), { week, open }),
+    onDelete: () => save(deleteEntry({ cid, week: weekKey, me, id, revealed }), { week, open }),
+  });
+}
+
+function suggestions(ctx) {
+  if (!ctx.challenge.source) return [];
+  return sourceSuggestions([...ctx.time.revealed.map((w) => state.weekData[w.key]?.[ctx.me]), state.ownOpen]);
+}
+
+// ---------------------------------------------------------------------------
+// Taps
+// ---------------------------------------------------------------------------
+
+function signInFailed(error) {
+  const code = error?.code ?? "";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+  console.error(error);
+  state.signInError =
+    code === "auth/popup-blocked"
+      ? "The sign-in window was blocked. Allow pop-ups for this page and try again."
+      : code === "auth/network-request-failed"
+        ? "No connection. Try again when you're online."
+        : "Signing in didn't work. Try again.";
+  schedule();
+}
+
+const actions = {
+  "board-tab": (arg) => {
+    state.ui.boardTab = arg;
+    update();
+  },
+  "history-open": (arg) => {
+    state.ui.historyOpen = arg;
+    update();
+  },
+  "add-entry": (_, ctx) => ctx && newEntry(ctx),
+  "edit-entry": (_, ctx, el) => ctx && changeEntry(ctx, el.dataset.week, el.dataset.id),
+  "nothing-week": (_, ctx) => {
+    const week = ctx?.time.open;
+    if (week) save(checkIn({ cid: ctx.cid, week: week.key, me: ctx.me }), { week, open: true });
+  },
+  "undo-checkin": (_, ctx) => {
+    const week = ctx?.time.open;
+    if (week) save(undoCheckIn({ cid: ctx.cid, week: week.key, me: ctx.me }), { week, open: true });
+  },
+  replay: (arg, ctx) => ctx && playReveal(ctx, arg),
+  "sign-in": () => {
+    state.signInError = "";
+    signInWithGoogle().catch(signInFailed);
+  },
+  "sign-in-dev": (arg) => signInForDevelopment(arg).catch(signInFailed),
+  "sign-out": () => signOutUser(),
+  // A popup with the account picker replaces the signed-in account.
+  "switch-account": () => (config.emulator ? signOutUser() : signInWithGoogle().catch(signInFailed)),
+  "switch-challenge": (arg) => {
+    state.cid = arg;
+    storage.set("pushboard:challenge", arg);
+    if (route() === "board") update();
+    else location.hash = "#board";
+  },
+  reload: () => location.reload(),
+};
+
+root.addEventListener("click", (event) => {
+  const el = event.target.closest("[data-action]");
+  if (!el || !root.contains(el)) return;
+  const action = actions[el.dataset.action];
+  if (!action) return;
+  event.preventDefault();
+  action(el.dataset.arg, lastCtx, el);
+});
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+async function boot() {
+  paint(renderLoading());
+  try {
+    config = (await import("../config.js")).default;
+  } catch {
+    config = null;
+  }
+  if (!config?.firebase) {
+    paint(renderSetupMissing());
+    return;
+  }
+
+  connect(config);
+
+  // Local development: ?as=alice@example.com signs in as that made-up
+  // account, so several people can be tried side by side.
+  const as = config.emulator ? new URLSearchParams(location.search).get("as") : null;
+  let triedAs = false;
+
+  onUser((user) => {
+    if (as && user?.email !== as && !triedAs) {
+      triedAs = true;
+      signInForDevelopment(as).catch((error) => {
+        state.user = null;
+        signInFailed(error);
+      });
+      return;
+    }
+    if (user?.uid === state.user?.uid && user) return;
+    closeSheet();
+    closeReveal();
+    stopAll();
+    state.user = user;
+    state.signInError = "";
+    if (user) {
+      subs.memberships = watchMemberships(
+        user.email,
+        (value) => {
+          state.memberships = value ?? {};
+          syncChallenges();
+          schedule();
+        },
+        () => {
+          state.memberships = {};
+          schedule();
+        },
+      );
+    }
+    update();
+  });
+
+  window.addEventListener("hashchange", () => {
+    closeSheet();
+    update();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) update();
+  });
+  setInterval(tick, 1000);
+}
+
+boot();

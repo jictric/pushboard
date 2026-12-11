@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Two people side by side under the floodlight. The bars stay inside the
+       safe zone of a maskable icon, so Android can crop it to any shape. -->
+  <defs>
+    <radialGradient id="light" cx="256" cy="-60" r="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.26" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#070707" />
+  <rect width="512" height="512" fill="url(#light)" />
+  <rect x="150" y="150" width="96" height="262" rx="20" fill="#E8742A" />
+  <rect x="266" y="222" width="96" height="190" rx="20" fill="#3C97EE" />
+</svg>
