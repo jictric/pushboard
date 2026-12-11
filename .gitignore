@@ -3,9 +3,9 @@ node_modules/
 # Real Firebase config: written by hand locally, by tools/write-config.mjs on Cloudflare Pages.
 public/config.js
 
-# Challenge files hold real email addresses. Only the example is committed.
+# Challenge files hold real email addresses. Only the examples are committed.
 challenges/*
-!challenges/example.json
+!challenges/*.example.json
 
 # Output of tools/new-challenge.mjs, also with email addresses.
 out/

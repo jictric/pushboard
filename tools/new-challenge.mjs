@@ -3,8 +3,10 @@
 //
 //   npm run challenge -- challenges/side-income-2027.json
 //
-// Start from challenges/example.json. Files in challenges/ hold real email
-// addresses and are ignored by git, except the example.
+// Start from one of the examples: challenges/side-income.example.json (€, with
+// sources) or challenges/run-club.example.json (km, no source). Files in
+// challenges/ hold real email addresses and are ignored by git, except the
+// examples.
 //
 // Prints the week table and writes two files to out/ (also ignored by git):
 //
@@ -61,6 +63,25 @@ function buildChallenge(spec) {
     fail('"maxAmount" has to be a whole number of at least 1: the largest amount of one entry.');
   }
 
+  const decimals = spec.decimals;
+  if (![0, 1, 2].includes(decimals)) {
+    fail('"decimals" has to be 0, 1 or 2: how many decimal places an amount can have, like 2 for € or 1 for km.');
+  }
+
+  // A source tells entries apart, like "Tutoring" and "eBay" for income. A
+  // challenge like "km run" has none: "source": null.
+  if (spec.source === undefined) {
+    fail('"source" is missing. Use null if entries have no source, or { "label": "Source", "hint": "e.g. tutoring" }.');
+  }
+  let source = null;
+  if (spec.source !== null) {
+    if (typeof spec.source !== "object" || Array.isArray(spec.source)) {
+      fail('"source" has to be null or { "label": "...", "hint": "..." }.');
+    }
+    source = { label: text(spec.source.label, "source.label", { max: 20 }) };
+    if (spec.source.hint !== undefined) source.hint = text(spec.source.hint, "source.hint", { max: 40 });
+  }
+
   if (!Array.isArray(spec.rules) || spec.rules.some((rule) => typeof rule !== "string" || !rule.trim())) {
     fail('"rules" has to be a list of texts. It can be empty.');
   }
@@ -100,6 +121,8 @@ function buildChallenge(spec) {
     name: text(spec.name, "name", { max: 60 }),
     description: text(spec.description ?? "", "description", { min: 0, max: 300 }),
     unit: text(spec.unit, "unit", { max: 10 }),
+    decimals,
+    ...(source && { source }),
     timeZone: spec.timeZone,
     start: weeks[0].start,
     end: weeks.at(-1).revealAt,
@@ -121,7 +144,10 @@ function printWeeks(spec, challenge, weeks) {
     return rest ? `${days} d ${rest} h` : `${days} d`;
   };
   const day = challenge.reveal.day;
+  const places = ["no decimals", "1 decimal", "2 decimals"][challenge.decimals];
+  const source = challenge.source ? `source labelled "${challenge.source.label}"` : "no source";
   console.log(`\n${spec.name} (${spec.id}), ${spec.timeZone}`);
+  console.log(`Entries in ${challenge.unit} with ${places}, up to ${challenge.maxAmount} each, ${source}`);
   console.log(`${weeks.length} weeks, reveal every ${day[0].toUpperCase()}${day.slice(1)} at ${spec.reveal.time}\n`);
   for (const week of weeks) {
     const from = formatLocal(week.start, spec.timeZone);

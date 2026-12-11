@@ -18,7 +18,8 @@ npm test            # week table and database rules
 
 - `database.rules.json`: every access check. Tested against the emulator in `test/rules.test.mjs`.
 - `tools/new-challenge.mjs`: turns a challenge file into data for the database, see
-  `challenges/example.json`.
+  `challenges/side-income.example.json` (€, with sources) and `challenges/run-club.example.json`
+  (km, one decimal, no source).
 
 ## License
 

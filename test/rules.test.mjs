@@ -30,6 +30,7 @@ function deviceTime() {
 
 // alice and bob are members of c1. bob's email has several dots, which the
 // rules have to turn into commas. carol is only in c2, dave in nothing.
+// alice is also in c3, a challenge in km with one decimal and no source.
 const USERS = {
   alice: { uid: "uid-alice", email: "alice@example.com" },
   bob: { uid: "uid-bob", email: "bob.the.builder@example.com" },
@@ -58,10 +59,12 @@ async function withoutRules(write) {
   await testEnv.withSecurityRulesDisabled((context) => write(context.database()));
 }
 
-function challenge(members, weeks) {
+function challenge(members, weeks, { unit = "€", decimals = 2, source = { label: "Source" } } = {}) {
   return {
     name: "Test challenge",
-    unit: "€",
+    unit,
+    decimals,
+    ...(source && { source }),
     timeZone: "Europe/Berlin",
     maxAmount: 1000,
     members,
@@ -80,18 +83,22 @@ async function seed() {
   await withoutRules((db) =>
     db.ref().set({
       memberships: {
-        "alice@example,com": { c1: "alice" },
+        "alice@example,com": { c1: "alice", c3: "alice" },
         "bob,the,builder@example,com": { c1: "bob" },
         "carol@example,com": { c2: "carol" },
       },
       challenges: {
         c1: challenge({ alice: { name: "Alice" }, bob: { name: "Bob" } }, weeks),
-        c2: challenge({ carol: { name: "Carol" } }, weeks),
+        c2: challenge({ carol: { name: "Carol" } }, weeks, { unit: "books", decimals: 0, source: { label: "Book" } }),
+        c3: challenge({ alice: { name: "Alice" } }, weeks, { unit: "km", decimals: 1, source: null }),
       },
       checkins: {
         c1: {
           w01: { alice: now - 10 * DAY, bob: now - 10 * DAY },
           w02: { bob: now - DAY },
+        },
+        c3: {
+          w01: { alice: now - 10 * DAY },
         },
       },
       entries: {
@@ -102,6 +109,11 @@ async function seed() {
           },
           w02: {
             bob: { b2: { amount: 1000, source: "Gardening", createdAt: now - DAY } },
+          },
+        },
+        c3: {
+          w01: {
+            alice: { r1: { amount: 520, createdAt: now - 10 * DAY } },
           },
         },
       },
@@ -428,6 +440,43 @@ describe("entries after the reveal", () => {
       as("bob").ref("entries/c1/w01/alice/a1").update({ amount: 1, editedAt: SERVER_TIME }),
     );
     await assertFails(as("bob").ref("entries/c1/w01/alice/a1").update({ removedAt: SERVER_TIME }));
+  });
+});
+
+describe("challenge settings", () => {
+  // c1 has two decimals and a source, c2 (books) whole numbers and a source,
+  // c3 (km) one decimal and no source.
+  function create(name, cid, entryId, value) {
+    return as(name).ref().update({
+      [`checkins/${cid}/w02/${name}`]: SERVER_TIME,
+      [`entries/${cid}/w02/${name}/${entryId}`]: { createdAt: SERVER_TIME, ...value },
+    });
+  }
+
+  it("allow one decimal where the challenge has one", async () => {
+    await assertFails(create("alice", "c3", "r2", { amount: 845 }));
+    await assertSucceeds(create("alice", "c3", "r2", { amount: 840 }));
+  });
+
+  it("allow whole numbers only where the challenge has no decimals", async () => {
+    await assertFails(create("carol", "c2", "k1", { amount: 150, source: "Dune" }));
+    await assertSucceeds(create("carol", "c2", "k1", { amount: 200, source: "Dune" }));
+  });
+
+  it("refuse a source where the challenge has none", async () => {
+    await assertFails(create("alice", "c3", "r2", { amount: 840, source: "Park" }));
+  });
+
+  it("need a source where the challenge has one", async () => {
+    await assertFails(as("bob").ref("entries/c1/w02/bob/b3").set({ amount: 1250, createdAt: SERVER_TIME }));
+  });
+
+  it("let entries without a source be edited and removed after the reveal", async () => {
+    const db = as("alice");
+    await assertFails(db.ref("entries/c3/w01/alice/r1").update({ amount: 530 }));
+    await assertFails(db.ref("entries/c3/w01/alice/r1").update({ source: "Park", editedAt: SERVER_TIME }));
+    await assertSucceeds(db.ref("entries/c3/w01/alice/r1").update({ amount: 530, editedAt: SERVER_TIME }));
+    await assertSucceeds(db.ref("entries/c3/w01/alice/r1").update({ removedAt: SERVER_TIME }));
   });
 });
 

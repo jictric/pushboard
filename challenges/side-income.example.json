@@ -3,6 +3,8 @@
   "name": "Side income 2027",
   "description": "Who earns more on the side in 2027?",
   "unit": "€",
+  "decimals": 2,
+  "source": { "label": "Source", "hint": "e.g. tutoring, eBay" },
   "timeZone": "Europe/Berlin",
   "start": "2027-01-04 00:00",
   "end": "2027-12-26 18:00",

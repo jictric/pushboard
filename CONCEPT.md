@@ -21,17 +21,22 @@ km, books, reps, …
 
 - Name and short description
 - Unit, e.g. `€` or `km`
+- Decimal places of an amount: 0, 1 or 2, e.g. 2 for `€`, 1 for `km`, 0 for books
+- Source: on or off. On, with its own label and hint, e.g. "Source" for side income. Off for a
+  challenge like running, where entries are just distances
 - Period: start and end, date and time
 - Timezone, e.g. `Europe/Berlin`
 - Weekly reveal time: weekday and time, e.g. Sunday 18:00
 - Members, identified by their Google account email
 - Rules: a short list of free-text rules shown in the app
-- Score = sum of all entries of a member
+- Score = sum of all entries of a member. The highest score leads: pushboard is made for goals
+  where more is better (€, km, books). Goals where less is better are not supported.
 
 ### Entry
 
 - Belongs to one member, one challenge and one week
-- Amount (greater than 0, up to 2 decimals) and source (short text, e.g. "Tutoring", "Gardening")
+- Amount (greater than 0, with as many decimals as the challenge allows) and, if the challenge has
+  sources, a source (short text, e.g. "Tutoring", "Gardening")
 - Any number of entries per week, so different sources stay separate
 - The source field suggests sources the member used before, so the same source is spelled the same
   way and a per-source breakdown works
@@ -74,7 +79,8 @@ km, books, reps, …
 ## Example: first challenge
 
 - Name: Side income 2027
-- Unit: €
+- Unit: €, 2 decimals
+- Source: on, labelled "Source"
 - Period: Monday, January 4, 2027, 00:00 to Sunday, December 26, 2027, 18:00 (the last reveal),
   `Europe/Berlin`: 51 weeks
 - Reveal: Sunday 18:00
@@ -104,7 +110,8 @@ All access rules live in the Realtime Database security rules, not only in the c
 - Other members' amounts are readable only after that week's reveal time (server time).
   Checkmarks are readable right away.
 - Timestamps come from the server.
-- Basic validation: amount greater than 0 with a sane upper limit, source length, no unknown fields.
+- Basic validation: amount greater than 0 with a sane upper limit and the challenge's decimals, a
+  source exactly when the challenge has sources, source length, no unknown fields.
 
 Lesson from Kuerbissuppe: there, the rules allow everyone to read and the email allowlist only exists
 in the client. pushboard must not do that.

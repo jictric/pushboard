@@ -36,7 +36,8 @@
       }
     },
 
-    // challenges/<challenge id> = name, unit, members, weeks, rules, ...
+    // challenges/<challenge id> = name, unit, decimals, source, members,
+    // weeks, rules, ...
     "challenges": {
       "$cid": {
         ".read": "auth != null && auth.token.email_verified == true && root.child('memberships/' + auth.token.email.toLowerCase().replace('.', ',') + '/' + $cid).exists()"
@@ -81,21 +82,26 @@
 
               // What. Runs for every write that leaves an entry behind.
               //
-              // 1. A new entry needs the member's check-in for the week, in
+              // 1. An entry has a source exactly when its challenge has one
+              //    (challenges/$cid/source). A challenge like "km run" has
+              //    none.
+              // 2. A new entry needs the member's check-in for the week, in
               //    the same write if there is none yet.
-              // 2. While the week is open, changes leave no trace: no
+              // 3. While the week is open, changes leave no trace: no
               //    editedAt, no removedAt.
-              // 3. After the reveal, an edit of amount or source must set
+              // 4. After the reveal, an edit of amount or source must set
               //    editedAt to the server time, and editedAt cannot be taken
               //    away again. Removing sets removedAt and changes nothing
               //    else. A removed entry is frozen by the .write rule above.
-              ".validate": "newData.hasChildren(['amount', 'source', 'createdAt']) && (data.exists() || newData.parent().parent().parent().parent().parent().child('checkins/' + $cid + '/' + $week + '/' + $memberId).exists()) && ((now < root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && !newData.child('editedAt').exists() && !newData.child('removedAt').exists()) || (now >= root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && (!data.child('editedAt').exists() || newData.child('editedAt').exists()) && ((newData.child('removedAt').exists() && newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val() && newData.child('editedAt').val() == data.child('editedAt').val()) || (!newData.child('removedAt').exists() && ((newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val()) || newData.child('editedAt').val() == now)))))",
+              ".validate": "newData.hasChildren(['amount', 'createdAt']) && newData.child('source').exists() == root.child('challenges/' + $cid + '/source').exists() && (data.exists() || newData.parent().parent().parent().parent().parent().child('checkins/' + $cid + '/' + $week + '/' + $memberId).exists()) && ((now < root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && !newData.child('editedAt').exists() && !newData.child('removedAt').exists()) || (now >= root.child('challenges/' + $cid + '/weeks/' + $week + '/revealAt').val() && (!data.child('editedAt').exists() || newData.child('editedAt').exists()) && ((newData.child('removedAt').exists() && newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val() && newData.child('editedAt').val() == data.child('editedAt').val()) || (!newData.child('removedAt').exists() && ((newData.child('amount').val() == data.child('amount').val() && newData.child('source').val() == data.child('source').val()) || newData.child('editedAt').val() == now)))))",
 
-              // Hundredths of the challenge unit as a whole number:
-              // 1250 is 12.50 €. Floats could not be checked for "at most
-              // two decimals" here, since 0.29 * 100 is 28.999...
+              // Hundredths of the challenge unit as a whole number, whatever
+              // the unit: 1250 is 12.50 €, 840 is 8.4 km. Floats could not be
+              // checked for decimals here, since 0.29 * 100 is 28.999...
+              // challenges/$cid/decimals (0, 1 or 2) says how many decimals
+              // an amount may have: with 1, it is a multiple of 10.
               "amount": {
-                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= root.child('challenges/' + $cid + '/maxAmount').val() * 100"
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= root.child('challenges/' + $cid + '/maxAmount').val() * 100 && (root.child('challenges/' + $cid + '/decimals').val() == 2 || (root.child('challenges/' + $cid + '/decimals').val() == 1 && newData.val() % 10 == 0) || (root.child('challenges/' + $cid + '/decimals').val() == 0 && newData.val() % 100 == 0))"
               },
               "source": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')"

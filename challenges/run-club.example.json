@@ -1,0 +1,23 @@
+{
+  "id": "run-club-2027",
+  "name": "Run club 2027",
+  "description": "Who runs the most kilometres in 2027?",
+  "unit": "km",
+  "decimals": 1,
+  "source": null,
+  "timeZone": "Europe/Berlin",
+  "start": "2027-01-04 00:00",
+  "end": "2027-12-26 18:00",
+  "reveal": { "day": "sunday", "time": "18:00" },
+  "minWeekHours": 24,
+  "maxAmount": 300,
+  "rules": [
+    "Only running counts, walking and cycling don't.",
+    "Treadmill runs count."
+  ],
+  "members": [
+    { "id": "alice", "name": "Alice", "email": "alice@example.com" },
+    { "id": "bob", "name": "Bob", "email": "bob@example.com" },
+    { "id": "carol", "name": "Carol", "email": "carol@example.com" }
+  ]
+}
