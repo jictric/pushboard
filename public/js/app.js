@@ -565,7 +565,23 @@ root.addEventListener("click", (event) => {
 // Start
 // ---------------------------------------------------------------------------
 
+// On the iPhone home screen the app covers the whole screen, but iOS lays it
+// out a status bar's height too short (WebKit bug 237961): 100%, 100vh and
+// inset: 0 all stop above the bottom edge. There the screen's own size is the
+// right height for --screen. Everywhere else the CSS value stands.
+function fitScreen() {
+  if (!navigator.standalone) return;
+  const portrait = innerHeight >= innerWidth;
+  const short = Math.min(screen.width, screen.height);
+  const long = Math.max(screen.width, screen.height);
+  // Only when the app is as wide as the screen, not in a smaller iPad window.
+  const fullScreen = innerWidth === (portrait ? short : long);
+  document.documentElement.style.setProperty("--screen", fullScreen ? `${portrait ? long : short}px` : "");
+}
+
 async function boot() {
+  fitScreen();
+  addEventListener("resize", fitScreen);
   paint(renderLoading());
   try {
     config = (await import("../config.js")).default;

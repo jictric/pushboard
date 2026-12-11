@@ -66,7 +66,17 @@
   --bottom: env(safe-area-inset-bottom, 0px);
   --top: calc(var(--safe-top) + 20px);
   --tabbar: calc(60px + max(var(--bottom), 8px));
+  /* The full screen height, for everything that fills the screen. On the
+     iPhone home screen 100%, 100vh and inset: 0 stop a status bar's height
+     short of the bottom edge, so app.js sets the real height there. */
+  --screen: 100vh;
   color-scheme: dark;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --screen: 100dvh;
+  }
 }
 
 *,
@@ -94,8 +104,7 @@ html {
   text-size-adjust: 100%;
 }
 
-/* Pinned to the screen's edges, not given a height: on the iPhone home
-   screen, under the translucent status bar, 100% falls short of the bottom. */
+/* Fixed, so the page itself has nothing to scroll or bounce on iOS. */
 body {
   position: fixed;
   inset: 0;
@@ -186,8 +195,11 @@ ol {
 /* ------------------------------------------------------------------ frame */
 
 .app {
-  position: absolute;
-  inset: 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--screen);
   display: flex;
   flex-direction: column;
 }
@@ -195,7 +207,7 @@ ol {
 /* The floodlight. */
 .app::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -1234,7 +1246,10 @@ button.history-entry {
 
 .sheet-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--screen);
   z-index: 20;
 }
 
@@ -1414,7 +1429,10 @@ button.history-entry {
 
 .reveal {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--screen);
   z-index: 30;
   overflow: hidden;
   background: var(--bg);
@@ -1793,7 +1811,7 @@ button.history-entry {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--tabbar) + 12px);
+  top: calc(var(--screen) - var(--tabbar) - 12px);
   z-index: 40;
   width: max-content;
   max-width: min(360px, calc(100% - 40px));
@@ -1806,7 +1824,7 @@ button.history-entry {
   line-height: 1.35;
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, 8px);
+  transform: translate(-50%, calc(-100% + 8px));
   transition:
     opacity 0.2s ease,
     transform 0.2s ease;
@@ -1814,7 +1832,7 @@ button.history-entry {
 
 .toast.show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, -100%);
 }
 
 /* ------------------------------------------------------------ small phones */
