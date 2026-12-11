@@ -77,7 +77,7 @@ km, books, reps, …
   lower ones stop, the highest wins the week. A change of leader happens on screen. It can be
   replayed from the history.
 - History of all revealed weeks and entries
-- Settings: the challenge, its rules, other challenges, sign out
+- Settings: the challenge, its rules, other challenges, the language (English or German), sign out
 
 ## Look
 
@@ -110,7 +110,8 @@ km, books, reps, …
 - Live sync: changes by other members appear without reloading.
 - Static hosting on Cloudflare Pages.
 - Installable as a home-screen web app on iPhone (web app manifest and icons).
-- Everything in English: UI, code, comments, README.
+- Code, comments and README in English. The interface is English until someone switches it to German
+  in the settings (per device). Names, rules and sources of a challenge stay as they were written.
 
 ## Security
 

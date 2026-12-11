@@ -1,6 +1,7 @@
 // The current week: countdown to the reveal, who has logged, your entries.
 
-import { countdown, dayLabel, esc, formatAmount, localDay, plural, timeLabel } from "../format.js";
+import { countdown, dayLabel, esc, formatAmount, localDay, timeLabel, weekdayLabel } from "../format.js";
+import { t } from "../i18n.js";
 import { entryList, sumEntries } from "../model.js";
 import { ICONS, dot, gearButton, leaderPill } from "../ui.js";
 
@@ -13,10 +14,9 @@ export function countdownInfo(ctx) {
   const target = starting ? weeks[0].start : time.open?.revealAt;
   if (!target) return null;
   const { days, hms } = countdown(target - now);
-  const verb = starting ? "Starts" : "Reveal";
-  if (days > 0) return { label: `${verb} in`, big: plural(days, "day"), rest: `and ${hms}` };
+  if (days > 0) return { label: t("countdownIn", { starting }), big: t("days", { n: days }), rest: t("andRest", { hms }) };
   const tomorrow = localDay(target, zone) !== localDay(now, zone);
-  return { label: `${verb} ${tomorrow ? "tomorrow" : "today"} at ${timeLabel(target, zone)}`, big: hms, rest: "" };
+  return { label: t("countdownAt", { starting, tomorrow, time: timeLabel(target, zone) }), big: hms, rest: "" };
 }
 
 function countdownBlock(ctx) {
@@ -34,9 +34,9 @@ function tiles(ctx) {
     .map((m) => {
       const logged = Boolean(week && checkins[week]?.[m.id]);
       if (logged) {
-        return `<div class="glass tile"><span class="tile-name">${dot(m.color)}${esc(m.label)}</span><span class="tile-state">${ICONS.check}Logged</span></div>`;
+        return `<div class="glass tile"><span class="tile-name">${dot(m.color)}${esc(m.label)}</span><span class="tile-state">${ICONS.check}${t("logged")}</span></div>`;
       }
-      return `<div class="tile ${m.isMe ? "open" : "glass"}"><span class="tile-name">${dot(m.color)}${esc(m.label)}</span><span class="tile-state muted">Not yet</span></div>`;
+      return `<div class="tile ${m.isMe ? "open" : "glass"}"><span class="tile-name">${dot(m.color)}${esc(m.label)}</span><span class="tile-state muted">${t("notYet")}</span></div>`;
     })
     .join("")}</div>`;
 }
@@ -45,15 +45,15 @@ function tiles(ctx) {
 // for a challenge without sources.
 export function entryLabel(entry, challenge) {
   if (entry.source) return entry.source;
-  if (!entry.createdAt) return "Entry";
-  return `${dayLabel(entry.createdAt, challenge.timeZone).split(" ")[0]}, ${timeLabel(entry.createdAt, challenge.timeZone)}`;
+  if (!entry.createdAt) return t("entry");
+  return `${weekdayLabel(entry.createdAt, challenge.timeZone)}, ${timeLabel(entry.createdAt, challenge.timeZone)}`;
 }
 
 function yourWeek(ctx) {
   const { challenge, ownOpen, checkins, time, me } = ctx;
   const entries = entryList(ownOpen).filter((e) => !e.removedAt);
   const checkedIn = Boolean(checkins[time.open.key]?.[me]);
-  const add = `<button type="button" class="button" data-action="add-entry">${ICONS.plus}Add entry</button>`;
+  const add = `<button type="button" class="button" data-action="add-entry">${ICONS.plus}${t("addEntry")}</button>`;
 
   if (entries.length) {
     const rows = entries
@@ -64,28 +64,28 @@ function yourWeek(ctx) {
       )
       .join("");
     return `<div class="glass card your-week">
-        <div class="card-head"><span class="card-title">Your week</span><span class="d your-total">${formatAmount(sumEntries(ownOpen), challenge)}</span></div>
+        <div class="card-head"><span class="card-title">${t("yourWeek")}</span><span class="d your-total">${formatAmount(sumEntries(ownOpen), challenge)}</span></div>
         ${rows}
-        <div class="lock-line">${ICONS.lock}Only you can see this until the reveal</div>
+        <div class="lock-line">${ICONS.lock}${t("onlyYou")}</div>
       </div>
       <div class="actions">${add}</div>`;
   }
 
   if (checkedIn) {
     return `<div class="glass card your-week">
-        <div class="card-title">Your week</div>
-        <div class="d nothing">Nothing this week</div>
-        <div class="hint">The others see your checkmark. Changed your mind? <button type="button" class="link" data-action="undo-checkin">Undo</button></div>
+        <div class="card-title">${t("yourWeek")}</div>
+        <div class="d nothing">${t("nothingThisWeek")}</div>
+        <div class="hint">${t("checkmarkSeen")} <button type="button" class="link" data-action="undo-checkin">${t("undo")}</button></div>
       </div>
       <div class="actions">${add}</div>`;
   }
 
   return `<div class="glass card your-week">
-      <div class="card-title">Your week</div>
-      <div class="d nothing">Nothing logged yet</div>
-      <div class="hint">Forgot something from last week? Add it now, it counts for this week.</div>
+      <div class="card-title">${t("yourWeek")}</div>
+      <div class="d nothing">${t("nothingLoggedYet")}</div>
+      <div class="hint">${t("forgot")}</div>
     </div>
-    <div class="actions two">${add}<button type="button" class="button outline" data-action="nothing-week">Nothing this week</button></div>`;
+    <div class="actions two">${add}<button type="button" class="button outline" data-action="nothing-week">${t("nothingThisWeek")}</button></div>`;
 }
 
 export function renderWeek(ctx) {
@@ -96,22 +96,22 @@ export function renderWeek(ctx) {
   if (time.phase === "over") {
     const last = weeks.at(-1);
     return `<section class="screen week">${head}
-      <div class="d week-title">It's over</div>
-      <p class="hint">The last week was revealed on ${esc(dayLabel(last.revealAt, challenge.timeZone))}. The board has the final standings.</p>
-      <div class="actions"><a class="button" href="#board">See the final board</a></div>
+      <div class="d week-title">${t("over")}</div>
+      <p class="hint">${esc(t("overHint", { day: dayLabel(last.revealAt, challenge.timeZone) }))}</p>
+      <div class="actions"><a class="button" href="#board">${t("finalBoard")}</a></div>
     </section>`;
   }
 
   if (time.phase === "before") {
     return `<section class="screen week">${head}
-      <div class="d week-title">Week 1 <span class="of">/ ${weeks.length}</span></div>
+      <div class="d week-title">${t("weekN", { n: 1 })} <span class="of">/ ${weeks.length}</span></div>
       ${countdownBlock(ctx)}
-      <p class="hint">Entries open on ${esc(dayLabel(weeks[0].start, challenge.timeZone))} at ${timeLabel(weeks[0].start, challenge.timeZone)}.</p>
+      <p class="hint">${esc(t("entriesOpen", { day: dayLabel(weeks[0].start, challenge.timeZone), time: timeLabel(weeks[0].start, challenge.timeZone) }))}</p>
     </section>`;
   }
 
   return `<section class="screen week">${head}
-    <div class="d week-title">Week ${time.open.n} <span class="of">/ ${weeks.length}</span></div>
+    <div class="d week-title">${t("weekN", { n: time.open.n })} <span class="of">/ ${weeks.length}</span></div>
     ${countdownBlock(ctx)}
     ${tiles(ctx)}
     ${yourWeek(ctx)}

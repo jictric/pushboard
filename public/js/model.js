@@ -12,6 +12,8 @@
 //               { w01: { <member>: { <entry id>: entry } }, ... }
 // ---------------------------------------------------------------------------
 
+import { t } from "./i18n.js";
+
 // Colours follow the person, never the rank, and are the same on everyone's
 // screen: the members in the order of their ids take the colours in turn.
 // You are listed first, in your own colour.
@@ -23,7 +25,7 @@ export function memberList(challenge, me) {
   const members = ids.map((id, i) => ({
     id,
     name: challenge.members[id].name,
-    label: id === me ? "You" : challenge.members[id].name,
+    label: id === me ? t("you") : challenge.members[id].name,
     color: COLORS[i] ?? NEUTRAL,
     isMe: id === me,
   }));

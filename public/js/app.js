@@ -29,6 +29,7 @@ import {
   watchWeek,
 } from "./data.js";
 import { timeLabel } from "./format.js";
+import { language, setLanguage, t } from "./i18n.js";
 import { memberList, sourceBreakdown, sourceSuggestions, standings, timeline, weekList } from "./model.js";
 import { closeReveal, openReveal } from "./reveal.js";
 import { closeSheet, openSheet } from "./sheet.js";
@@ -39,7 +40,7 @@ import { renderSettings } from "./views/settings.js";
 import { renderError, renderLoading, renderNotMember, renderSetupMissing, renderSignIn } from "./views/signin.js";
 import { countdownInfo, renderWeek } from "./views/week.js";
 
-const ROUTES = { board: "Board", week: "Week", history: "History", settings: "Settings" };
+const ROUTES = new Set(["week", "board", "history", "settings"]);
 const PLAIN_GLOW = "rgba(255, 255, 255, 0.09)";
 const RETRY = 3000;
 
@@ -92,7 +93,7 @@ const storage = {
 
 function route() {
   const id = location.hash.slice(1);
-  return id in ROUTES ? id : "week";
+  return ROUTES.has(id) ? id : "week";
 }
 
 // ---------------------------------------------------------------------------
@@ -335,7 +336,7 @@ function render(now) {
   const id = route();
   if (id !== "settings") lastMain = id;
   const screen = { board: renderBoard, week: renderWeek, history: renderHistory, settings: renderSettings }[id]({ ...ctx, back: lastMain });
-  paint(screen, { tabs: id === "settings" ? "" : tabbar(id), glow: leaderInfo(ctx).glow, title: ROUTES[id] });
+  paint(screen, { tabs: id === "settings" ? "" : tabbar(id), glow: leaderInfo(ctx).glow, title: t(id) });
   return ctx;
 }
 
@@ -452,9 +453,9 @@ async function save(write, { week, open }) {
     console.error(error);
     const zone = state.challenges[state.cid]?.timeZone;
     if (open && week.revealAt <= serverNow()) {
-      toast(`Not saved: week ${week.n} closed at ${timeLabel(week.revealAt, zone)}. Add it again and it counts for this week.`);
+      toast(t("notSavedClosed", { n: week.n, time: timeLabel(week.revealAt, zone) }));
     } else {
-      toast("Not saved. Check your connection and try again.");
+      toast(t("notSaved"));
     }
   }
 }
@@ -508,10 +509,10 @@ function signInFailed(error) {
   console.error(error);
   state.signInError =
     code === "auth/popup-blocked"
-      ? "The sign-in window was blocked. Allow pop-ups for this page and try again."
+      ? t("popupBlocked")
       : code === "auth/network-request-failed"
-        ? "No connection. Try again when you're online."
-        : "Signing in didn't work. Try again.";
+        ? t("offline")
+        : t("signInFailed");
   schedule();
 }
 
@@ -543,6 +544,11 @@ const actions = {
   "sign-out": () => signOutUser(),
   // A popup with the account picker replaces the signed-in account.
   "switch-account": () => (config.emulator ? signOutUser() : signInWithGoogle().catch(signInFailed)),
+  "set-language": (arg) => {
+    setLanguage(arg);
+    document.documentElement.lang = language();
+    update();
+  },
   "switch-challenge": (arg) => {
     state.cid = arg;
     storage.set("pushboard:challenge", arg);
@@ -580,6 +586,7 @@ function fitScreen() {
 }
 
 async function boot() {
+  document.documentElement.lang = language();
   fitScreen();
   addEventListener("resize", fitScreen);
   paint(renderLoading());

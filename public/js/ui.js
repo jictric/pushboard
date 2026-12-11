@@ -8,6 +8,7 @@
 
 import { NEUTRAL } from "./model.js";
 import { esc, formatAmount } from "./format.js";
+import { t } from "./i18n.js";
 
 const svg = (body, size = 24, width = 2) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -38,16 +39,19 @@ export function rgba(hex, alpha) {
 // Who leads, as the pill at the top says it, and the colour of the light.
 export function leaderInfo(ctx) {
   const { standings, members, time, challenge } = ctx;
-  if (!time.revealed.length) return { text: "Nothing revealed yet", color: NEUTRAL, glow: "rgba(255, 255, 255, 0.09)" };
+  if (!time.revealed.length) return { text: t("nothingRevealed"), color: NEUTRAL, glow: "rgba(255, 255, 255, 0.09)" };
   const leader = standings.leader;
   if (leader) {
     const gap = formatAmount(standings.gap, challenge, { total: true });
-    const text = members.length === 1 ? `${formatAmount(standings.teamTotal, challenge, { total: true })} so far` : `${leader.label} ${leader.isMe ? "lead" : "leads"} by ${gap}`;
+    const text =
+      members.length === 1
+        ? t("soFar", { amount: formatAmount(standings.teamTotal, challenge, { total: true }) })
+        : t("leadsBy", { name: leader.label, me: leader.isMe, gap });
     return { text, color: leader.color, glow: rgba(leader.color, 0.4) };
   }
-  let text = "Tied for the lead";
-  if (standings.teamTotal === 0) text = "Nothing logged yet";
-  else if (members.length === 2) text = `All square at ${formatAmount(standings.totals[members[0].id], challenge, { total: true })}`;
+  let text = t("tiedForLead");
+  if (standings.teamTotal === 0) text = t("nothingLoggedYet");
+  else if (members.length === 2) text = t("allSquareAt", { amount: formatAmount(standings.totals[members[0].id], challenge, { total: true }) });
   return { text, color: NEUTRAL, glow: "rgba(255, 255, 255, 0.10)" };
 }
 
@@ -58,19 +62,19 @@ export function leaderPill(ctx, { link = false } = {}) {
 }
 
 export function gearButton() {
-  return `<a class="icon-button" href="#settings" aria-label="Settings">${ICONS.gear}</a>`;
+  return `<a class="icon-button" href="#settings" aria-label="${t("settings")}">${ICONS.gear}</a>`;
 }
 
 const TABS = [
-  ["week", "Week", ICONS.week],
-  ["board", "Board", ICONS.board],
-  ["history", "History", ICONS.history],
+  ["week", ICONS.week],
+  ["board", ICONS.board],
+  ["history", ICONS.history],
 ];
 
 export function tabbar(route) {
   const items = TABS.map(
-    ([id, label, icon]) =>
-      `<a class="tab-item${route === id ? " on" : ""}" href="#${id}"${route === id ? ' aria-current="page"' : ""}>${icon}<span>${label}</span></a>`,
+    ([id, icon]) =>
+      `<a class="tab-item${route === id ? " on" : ""}" href="#${id}"${route === id ? ' aria-current="page"' : ""}>${icon}<span>${t(id)}</span></a>`,
   ).join("");
-  return `<nav class="tabbar" aria-label="Sections">${items}</nav>`;
+  return `<nav class="tabbar" aria-label="${t("sections")}">${items}</nav>`;
 }

@@ -8,7 +8,7 @@
     "dev": "firebase emulators:exec --only auth,database --project demo-pushboard \"node tools/dev.mjs\"",
     "dev:reveal": "firebase emulators:exec --only auth,database --project demo-pushboard \"node tools/dev.mjs --reveal-in 2\"",
     "test": "npm run test:app && npm run test:weeks && npm run test:rules",
-    "test:app": "node --test test/model.test.mjs",
+    "test:app": "node --test test/model.test.mjs test/i18n.test.mjs",
     "test:weeks": "node --test test/weeks.test.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-pushboard \"node --test test/rules.test.mjs\"",
     "challenge": "node tools/new-challenge.mjs"

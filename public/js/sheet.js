@@ -5,7 +5,8 @@
 // interrupted by the rest of the app re-rendering behind it.
 // ---------------------------------------------------------------------------
 
-import { dayLabel, esc, inputValue, parseAmount, timeLabel } from "./format.js";
+import { esc, inputValue, parseAmount, timeLabel, weekdayLabel } from "./format.js";
+import { t } from "./i18n.js";
 import { ICONS } from "./ui.js";
 
 let current = null;
@@ -15,18 +16,17 @@ export function closeSheet() {
 }
 
 function joinNames(names) {
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} ${t("and")} ${names.at(-1)}`;
 }
 
 function note({ challenge, members, week, entry, revealed }) {
-  if (entry && revealed) return `Week ${week.n} is revealed. The others will see that you changed this entry.`;
-  if (entry) return "Changes before the reveal leave no trace.";
+  if (entry && revealed) return t("noteRevealed", { n: week.n });
+  if (entry) return t("noteBefore");
   const zone = challenge.timeZone;
-  const when = `${dayLabel(week.revealAt, zone).split(" ")[0]} at ${timeLabel(week.revealAt, zone)}`;
+  const when = { weekday: weekdayLabel(week.revealAt, zone), time: timeLabel(week.revealAt, zone) };
   const others = members.filter((m) => !m.isMe).map((m) => m.name);
-  if (!others.length) return `Counts for week ${week.n}, revealed ${when}.`;
-  const verb = others.length === 1 ? "sees" : "see";
-  return `${joinNames(others)} ${verb} a checkmark now and the ${others.length === 1 ? "amount" : "numbers"} on ${when}.`;
+  if (!others.length) return t("noteAlone", { n: week.n, ...when });
+  return t("noteOthers", { names: joinNames(others), count: others.length, ...when });
 }
 
 // onSubmit({ amount, source }) and onDelete() return promises; the sheet
@@ -44,12 +44,12 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
     <form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" novalidate>
       <div class="grabber" aria-hidden="true"></div>
       <div class="sheet-head">
-        <button type="button" class="link" data-sheet="close">Cancel</button>
-        <h2 id="sheet-title">${entry ? "Change entry" : "New entry"}</h2>
+        <button type="button" class="link" data-sheet="close">${t("cancel")}</button>
+        <h2 id="sheet-title">${entry ? t("changeEntry") : t("newEntry")}</h2>
         <span></span>
       </div>
       <div class="field">
-        <label for="sheet-amount">Amount</label>
+        <label for="sheet-amount">${t("amount")}</label>
         <div class="amount-row">
           <input id="sheet-amount" class="d" name="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="${esc(placeholder)}" value="${entry ? esc(inputValue(entry.amount, challenge.decimals)) : ""}">
           <span class="d unit">${esc(challenge.unit)}</span>
@@ -66,8 +66,8 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
       }
       <p class="error" role="alert" hidden></p>
       <p class="sheet-note">${ICONS.lock}<span>${esc(note({ challenge, members, week, entry, revealed }))}</span></p>
-      <button type="submit" class="button primary">${entry ? "Save" : `Add to week ${week.n}`}</button>
-      ${entry ? `<button type="button" class="link danger" data-sheet="delete">${revealed ? "Remove entry" : "Delete entry"}</button>` : ""}
+      <button type="submit" class="button primary">${entry ? t("save") : t("addToWeek", { n: week.n })}</button>
+      ${entry ? `<button type="button" class="link danger" data-sheet="delete">${revealed ? t("removeEntry") : t("deleteEntry")}</button>` : ""}
     </form>`;
   document.body.append(root);
   document.body.classList.add("sheet-open");
@@ -118,7 +118,7 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
     if (target.dataset.sheet === "delete") {
       if (!confirmDelete) {
         confirmDelete = true;
-        target.textContent = revealed ? "Tap again to remove. It stays visible as removed." : "Tap again to delete";
+        target.textContent = revealed ? t("confirmRemove") : t("confirmDelete");
         return;
       }
       close();
@@ -143,7 +143,7 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
     if (hasSource) {
       sourceValue = source.value.trim().replace(/\s+/g, " ");
       if (!sourceValue) {
-        showError(`Enter a ${challenge.source.label.toLowerCase()}.`);
+        showError(t("sourceMissing", { label: challenge.source.label }));
         source.focus();
         return;
       }

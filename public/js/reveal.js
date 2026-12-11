@@ -9,7 +9,8 @@
 // turns to them. Skip jumps to the end.
 // ---------------------------------------------------------------------------
 
-import { esc, formatAmount } from "./format.js";
+import { esc, formatAmount, timeLabel, weekdayLabel } from "./format.js";
+import { t } from "./i18n.js";
 import { revealCounter, revealTiming } from "./model.js";
 import { dot, rgba } from "./ui.js";
 
@@ -56,33 +57,33 @@ export function openReveal({ challenge, members, standings, week, index, onClose
   const leaderBefore = leaderOf(members, before);
   const twoUp = members.length === 2;
   const zone = challenge.timeZone;
-  const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "long" }).format(week.revealAt);
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(week.revealAt);
+  const weekday = weekdayLabel(week.revealAt, zone);
+  const time = timeLabel(week.revealAt, zone);
 
   const root = document.createElement("div");
   root.className = `reveal${twoUp ? "" : " group"}`;
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", `Reveal of week ${week.n}`);
+  root.setAttribute("aria-label", t("revealOf", { n: week.n }));
   root.innerHTML = `
     <div class="reveal-glow on" data-glow="none" style="background:radial-gradient(140% 58% at 50% -12%, rgba(255,255,255,0.09), rgba(7,7,7,0) 64%)"></div>
     ${members.map((m) => `<div class="reveal-glow" data-glow="${esc(m.id)}" style="background:radial-gradient(140% 58% at 50% -12%, ${rgba(m.color, 0.4)}, rgba(7,7,7,0) 64%)"></div>`).join("")}
     <div class="reveal-flood"></div>
     <div class="reveal-body">
-      <button type="button" class="skip" data-reveal="skip">Skip</button>
+      <button type="button" class="skip" data-reveal="skip">${t("skip")}</button>
       <div class="reveal-intro">
         <div class="reveal-kicker">${esc(weekday)}, ${esc(time)}</div>
-        <div class="d reveal-intro-week">Week ${week.n}</div>
-        <div class="reveal-kicker">The numbers are in.</div>
+        <div class="d reveal-intro-week">${t("weekN", { n: week.n })}</div>
+        <div class="reveal-kicker">${t("numbersIn")}</div>
       </div>
       <div class="reveal-count" hidden>
-        <div class="reveal-question">Who took week ${week.n}?</div>
+        <div class="reveal-question">${t("whoTook", { n: week.n })}</div>
         <div class="d reveal-digit">3</div>
       </div>
       <div class="reveal-main" hidden>
-        <div class="reveal-head"><span class="d reveal-week">Week ${week.n}</span><span class="pill revealed" hidden>Revealed</span></div>
+        <div class="reveal-head"><span class="d reveal-week">${t("weekN", { n: week.n })}</span><span class="pill revealed" hidden>${t("revealed")}</span></div>
         <div class="reveal-section">
-          <div class="label">This week</div>
+          <div class="label">${t("thisWeek")}</div>
           ${members
             .map(
               (m) => `<div class="glass reveal-row" data-row="${esc(m.id)}">
@@ -94,12 +95,12 @@ export function openReveal({ challenge, members, standings, week, index, onClose
               </div>`,
             )
             .join("")}
-          <div class="reveal-line"><span class="label">Together this week</span><span class="d reveal-team">+${formatAmount(0, challenge)}</span></div>
+          <div class="reveal-line"><span class="label">${t("togetherThisWeek")}</span><span class="d reveal-team">+${formatAmount(0, challenge)}</span></div>
         </div>
         <div class="reveal-section">
           ${
             twoUp
-              ? `<div class="reveal-line"><span class="label">Overall</span><span class="label">Together <span class="d reveal-overall-team"></span></span></div>
+              ? `<div class="reveal-line"><span class="label">${t("overall")}</span><span class="label">${t("together")} <span class="d reveal-overall-team"></span></span></div>
                  <div class="glass reveal-totals">${members.map((m) => `<div><div class="reveal-name small">${dot(m.color, 9)}${esc(m.label)}</div><div class="d reveal-total" data-total="${esc(m.id)}"></div></div>`).join("")}</div>`
               : ""
           }
@@ -107,7 +108,7 @@ export function openReveal({ challenge, members, standings, week, index, onClose
         </div>
         ${
           twoUp
-            ? `<svg class="reveal-chart" viewBox="0 0 350 84" role="img" aria-label="Running total per person, week ${week.n} being added">
+            ? `<svg class="reveal-chart" viewBox="0 0 350 84" role="img" aria-label="${t("chartAdding", { n: week.n })}">
                 <line x1="0" y1="78" x2="350" y2="78" stroke="#444444" stroke-width="1"/>
                 ${members.map((m) => `<path data-path="${esc(m.id)}" fill="none" stroke="${m.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
                 ${members.map((m) => `<circle data-end="${esc(m.id)}" r="4.5" fill="${m.color}" stroke="#070707" stroke-width="2"/>`).join("")}
@@ -115,8 +116,8 @@ export function openReveal({ challenge, members, standings, week, index, onClose
             : ""
         }
         <div class="reveal-done" hidden>
-          <button type="button" class="button" data-reveal="board">See the board</button>
-          <button type="button" class="link" data-reveal="replay">Replay</button>
+          <button type="button" class="button" data-reveal="board">${t("seeBoard")}</button>
+          <button type="button" class="link" data-reveal="replay">${t("replay")}</button>
         </div>
       </div>
       <p class="visually-hidden" aria-live="polite" data-reveal="summary"></p>
@@ -150,8 +151,8 @@ export function openReveal({ challenge, members, standings, week, index, onClose
   };
 
   function render(now) {
-    const t = skipped ? Infinity : now - start;
-    const phase = t < INTRO ? "intro" : t < COUNT_START - 500 ? "count" : "main";
+    const since = skipped ? Infinity : now - start;
+    const phase = since < INTRO ? "intro" : since < COUNT_START - 500 ? "count" : "main";
     if (phase !== shown.phase) {
       shown.phase = phase;
       $(".reveal-intro").hidden = phase !== "intro";
@@ -159,7 +160,7 @@ export function openReveal({ challenge, members, standings, week, index, onClose
       $(".reveal-main").hidden = phase !== "main";
     }
     if (phase === "count") {
-      const digit = 3 - Math.min(2, Math.floor((t - INTRO) / COUNT_STEP));
+      const digit = 3 - Math.min(2, Math.floor((since - INTRO) / COUNT_STEP));
       if (digit !== shown.digit) {
         shown.digit = digit;
         const el = $(".reveal-digit");
@@ -170,7 +171,7 @@ export function openReveal({ challenge, members, standings, week, index, onClose
       }
     }
 
-    const el = skipped ? Infinity : t - COUNT_START;
+    const el = skipped ? Infinity : since - COUNT_START;
     const counter = phase === "main" ? revealCounter(timing, el) : 0;
     const stopped = el >= timing.t1;
     const landed = el >= timing.t1 + timing.t2;
@@ -188,10 +189,10 @@ export function openReveal({ challenge, members, standings, week, index, onClose
       let muted = false;
       if (phase === "main" && el > 0) {
         if (landed && isTop) {
-          chip = tops > 1 ? "Tied" : `Wins week ${week.n}`;
+          chip = tops > 1 ? t("tied") : t("winsWeek", { n: week.n });
           border = tops > 1 ? "" : m.color;
         } else if (!isTop && counter >= value) {
-          note = value === 0 ? "Nothing logged" : "Final";
+          note = value === 0 ? t("nothingLogged") : t("final");
           muted = true;
           if (!shown.stopped.has(m.id)) {
             shown.stopped.add(m.id);
@@ -202,12 +203,12 @@ export function openReveal({ challenge, members, standings, week, index, onClose
             }
           }
         } else if (stopped && isTop && tops === 1) {
-          note = "Still counting";
+          note = t("stillCounting");
           border = m.color;
           r.note.classList.add("breathe");
         }
       }
-      if (note !== "Still counting") r.note.classList.remove("breathe");
+      if (note !== t("stillCounting")) r.note.classList.remove("breathe");
       if (chip && r.chip.hidden) {
         r.chip.hidden = false;
         r.chip.textContent = chip;
@@ -246,14 +247,14 @@ export function openReveal({ challenge, members, standings, week, index, onClose
     const flipped = leader && leader !== leaderBefore;
     let text;
     if (!leader) {
-      if (totals.every((v) => v === 0)) text = "Nothing logged yet";
-      else text = twoUp ? "All square" : "Tied for the lead";
+      if (totals.every((v) => v === 0)) text = t("nothingLoggedYet");
+      else text = twoUp ? t("allSquare") : t("tiedForLead");
     } else {
       const sorted = [...totals].sort((a, b) => b - a);
       const gap = formatAmount(sorted[0] - (sorted[1] ?? 0), challenge, { total: true });
-      if (flipped && !landed) text = `${leader.label} ${leader.isMe ? "take" : "takes"} the lead`;
-      else if (flipped) text = `New leader: ${leader.label}, by ${gap}`;
-      else text = `${leader.label} ${leader.isMe ? "lead" : "leads"} by ${gap}`;
+      if (flipped && !landed) text = t("takesLead", { name: leader.label, me: leader.isMe });
+      else if (flipped) text = t("newLeader", { name: leader.label, gap });
+      else text = t("leadsBy", { name: leader.label, me: leader.isMe, gap });
     }
     const kind = flipped ? "flipped" : "same";
     if (lead.dataset.kind !== kind || lead.dataset.text !== text) {
@@ -278,7 +279,7 @@ export function openReveal({ challenge, members, standings, week, index, onClose
       if (done) {
         const parts = members.map((m, i) => `${m.label} ${formatAmount(values[i], challenge)}`).join(", ");
         const winner = tops === 1 && timing.high > 0 ? members[values.indexOf(timing.high)] : null;
-        $('[data-reveal="summary"]').textContent = `Week ${week.n}: ${parts}. ${winner ? `${winner.label} ${winner.isMe ? "win" : "wins"} the week.` : "Nobody wins the week."}`;
+        $('[data-reveal="summary"]').textContent = t("summary", { n: week.n, parts, winner: winner?.label, me: winner?.isMe });
       }
     }
     if (!done) frame = requestAnimationFrame(render);

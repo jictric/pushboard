@@ -152,6 +152,7 @@ screen, or open `http://localhost:5173/?as=bob@example.com`; two windows show bo
   - `js/data.js` is the only file that talks to Firebase.
   - `js/model.js` works out the board from the raw data. No DOM, tested in `test/model.test.mjs`.
   - `js/views/` renders the screens, `js/sheet.js` the entry form, `js/reveal.js` the reveal.
+  - `js/i18n.js` holds every text of the interface, in English and German.
 - `database.rules.json`: every access check. Tested against the emulator in `test/rules.test.mjs`.
 - `tools/new-challenge.mjs`: turns a challenge file into data for the database.
 - `tools/write-config.mjs`: writes `public/config.js` from environment variables when deploying.

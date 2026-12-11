@@ -3,6 +3,7 @@
 
 import { amountNumber, dayLabel, esc, formatAmount, timeLabel } from "../format.js";
 import { sourcesPane, totalChart, wonChart } from "../charts.js";
+import { t } from "../i18n.js";
 import { dot, gearButton, leaderPill } from "../ui.js";
 
 // Long numbers get smaller type, so two of them still fit side by side.
@@ -28,7 +29,7 @@ function duel(ctx) {
         <div style="flex:${standings.totals[a.id] || 0.0001} 1 0;background:${a.color}">${pa} %</div>
         <div class="right" style="flex:${standings.totals[b.id] || 0.0001} 1 0;background:${b.color}">${100 - pa} %</div>
       </div>`
-    : `<div class="split empty"><div>Nothing revealed yet</div></div>`;
+    : `<div class="split empty"><div>${t("nothingRevealed")}</div></div>`;
   return `<div class="duel">${side(a, false)}${side(b, true)}</div>${split}`;
 }
 
@@ -43,7 +44,7 @@ function standingsList(ctx) {
       return `<div class="standing${compact}">
         <span class="d rank">${i + 1}</span>
         <span class="standing-mid">
-          <span class="standing-name${m.isMe ? " me" : ""}">${dot(m.color)}${esc(m.label)}${leads ? `<span class="chip" style="background:${m.color}">Leads</span>` : ""}</span>
+          <span class="standing-name${m.isMe ? " me" : ""}">${dot(m.color)}${esc(m.label)}${leads ? `<span class="chip" style="background:${m.color}">${t("leads")}</span>` : ""}</span>
           <span class="track"><span style="width:${Math.round((total / top) * 100)}%;background:${m.color}"></span></span>
         </span>
         <span class="standing-right">
@@ -62,12 +63,12 @@ function together(ctx) {
   const week = last
     ? `<div class="together-week">
         <div><span class="d together-plus">+${amountNumber(standings.lastWeek, challenge, { total: true })}</span><span class="d unit-small"> ${esc(challenge.unit)}</span></div>
-        <div class="muted">in week ${last.n}${standings.bestWeek ? ", best yet" : ""}</div>
+        <div class="muted">${t("inWeek", { n: last.n, best: standings.bestWeek })}</div>
       </div>`
     : "";
   return `<div class="glass card together">
     <div>
-      <div class="label">Together</div>
+      <div class="label">${t("together")}</div>
       <div class="together-total"><span class="d">${amountNumber(standings.teamTotal, challenge, { total: true })}</span><span class="d unit"> ${esc(challenge.unit)}</span></div>
     </div>
     ${week}
@@ -78,10 +79,10 @@ function panes(ctx) {
   const { time, challenge, ui, weeks } = ctx;
   if (!time.revealed.length) {
     const first = time.next ?? weeks[0];
-    const when = first ? ` The first reveal is on ${dayLabel(first.revealAt, challenge.timeZone)} at ${timeLabel(first.revealAt, challenge.timeZone)}.` : "";
-    return `<div class="pane empty-pane">The board fills up with every reveal.${esc(when)}</div>`;
+    const when = first ? ` ${t("firstRevealAt", { day: dayLabel(first.revealAt, challenge.timeZone), time: timeLabel(first.revealAt, challenge.timeZone) })}` : "";
+    return `<div class="pane empty-pane">${t("boardEmpty")}${esc(when)}</div>`;
   }
-  const tabs = [["total", "Total"], ["won", "Weeks won"], ...(challenge.source ? [["sources", "Sources"]] : [])];
+  const tabs = [["total", t("total")], ["won", t("weeksWon")], ...(challenge.source ? [["sources", t("sources")]] : [])];
   const tab = tabs.some(([id]) => id === ui.boardTab) ? ui.boardTab : "total";
   const buttons = tabs
     .map(([id, label]) => `<button type="button" class="seg${id === tab ? " on" : ""}" data-action="board-tab" data-arg="${id}" aria-pressed="${id === tab}">${label}</button>`)

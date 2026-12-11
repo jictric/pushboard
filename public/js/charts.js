@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { esc, formatNumber, amountNumber } from "./format.js";
+import { t } from "./i18n.js";
 
 const MUTED = "#A3A3A3";
 const GRID = "#262626";
@@ -52,7 +53,7 @@ export function totalChart(ctx) {
     grid += `<line x1="${L}" y1="${y(v).toFixed(1)}" x2="${R}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? AXIS : GRID}" stroke-width="1"/>`;
     grid += text(L - 8, y(v) + 4, formatNumber(v, 0), { anchor: "end" });
   }
-  grid += text(L, height - 4, "Week 1");
+  grid += text(L, height - 4, t("weekN", { n: 1 }));
   if (weeks > 1) grid += text(R, height - 4, String(weeks), { anchor: "end" });
 
   // Draw the leader last, so their line is on top.
@@ -80,7 +81,7 @@ export function totalChart(ctx) {
     labels = ends.map(({ m, y: ly }) => text(x(weeks - 1) + 12, ly + 5, m.label, { size: 14, weight: 600, fill: "#F5F5F5" })).join("");
   }
 
-  return `${twoUp ? "" : legend(members)}<svg class="chart" viewBox="0 0 350 ${height}" role="img" aria-label="Running total per person, week 1 to ${weeks}">${grid}${lines}${labels}</svg>`;
+  return `${twoUp ? "" : legend(members)}<svg class="chart" viewBox="0 0 350 ${height}" role="img" aria-label="${t("chartTotal", { weeks })}">${grid}${lines}${labels}</svg>`;
 }
 
 function tally(members, wins) {
@@ -88,7 +89,7 @@ function tally(members, wins) {
     const [a, b] = members;
     return `<div class="tally-two">
       <span>${`<span class="square" style="background:${a.color}"></span>`}${esc(a.label)} <span class="d tally-num">${wins[a.id]}</span></span>
-      <span class="muted">weeks won</span>
+      <span class="muted">${t("weeksWonLower")}</span>
       <span><span class="d tally-num">${wins[b.id]}</span> ${esc(b.label)}<span class="square" style="background:${b.color}"></span></span>
     </div>`;
   }
@@ -110,15 +111,15 @@ export function wonChart(ctx) {
     const cells = standings.winners
       .map((w, i) =>
         w
-          ? `<div class="win-cell" style="background:${w.color}" title="Week ${i + 1}: ${esc(w.label)}">${esc(w.label[0])}</div>`
-          : `<div class="win-cell none" title="Week ${i + 1}: nobody">–</div>`,
+          ? `<div class="win-cell" style="background:${w.color}" title="${esc(t("weekWinner", { n: i + 1, name: w.label }))}">${esc(w.label[0])}</div>`
+          : `<div class="win-cell none" title="${t("weekNobody", { n: i + 1 })}">–</div>`,
       )
       .join("");
     // Up to 17 cells a row, so a whole year still fits in three rows.
     const rows = Math.ceil(weeks / 17);
     const columns = rows > 1 ? Math.ceil(weeks / rows) : Math.max(weeks, 6);
     return `${tally(members, standings.wins)}<div class="win-strip${rows > 1 ? " dense" : ""}" style="grid-template-columns:repeat(${columns}, minmax(0, 1fr))">${cells}</div>
-      ${rows > 1 ? "" : `<div class="axis-row"><span>Week 1</span><span>${weeks > 1 ? weeks : ""}</span></div>`}`;
+      ${rows > 1 ? "" : `<div class="axis-row"><span>${t("weekN", { n: 1 })}</span><span>${weeks > 1 ? weeks : ""}</span></div>`}`;
   }
 
   // Two people: up for the first, down for the second, as tall as the margin.
@@ -137,10 +138,10 @@ export function wonChart(ctx) {
     })
     .join("");
   return `${tally(members, standings.wins)}
-    <svg class="chart" viewBox="0 0 350 160" role="img" aria-label="Winner of each week, and by how much">
+    <svg class="chart" viewBox="0 0 350 160" role="img" aria-label="${t("chartWon")}">
       ${bars}
       <line x1="0" y1="74" x2="350" y2="74" stroke="${AXIS}" stroke-width="1"/>
-      ${text(5, 156, "Week 1")}${weeks > 1 ? text(345, 156, String(weeks), { anchor: "end" }) : ""}
+      ${text(5, 156, t("weekN", { n: 1 }))}${weeks > 1 ? text(345, 156, String(weeks), { anchor: "end" }) : ""}
     </svg>`;
 }
 
@@ -161,8 +162,8 @@ export function sourcesPane(ctx) {
               </div>`,
             )
             .join("")
-        : `<div class="muted">Nothing yet</div>`;
-      const more = list.length > perMember ? `<div class="muted small">+${list.length - perMember} more</div>` : "";
+        : `<div class="muted">${t("nothingYet")}</div>`;
+      const more = list.length > perMember ? `<div class="muted small">${t("more", { n: list.length - perMember })}</div>` : "";
       const head = `<div class="source-who"><span class="dot" style="width:9px;height:9px;background:${m.color}"></span>${esc(m.label)}</div>`;
       return `<div class="source-col">${head}${rows}${more}</div>`;
     })
