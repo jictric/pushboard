@@ -7,7 +7,7 @@
 // with their own small life, so typing or a running reveal is never
 // interrupted by a re-render behind them.
 //
-// Routes: #board (the start), #week, #history, #settings.
+// Routes: #week (the start), #board, #history, #settings.
 // ---------------------------------------------------------------------------
 
 import {
@@ -92,7 +92,7 @@ const storage = {
 
 function route() {
   const id = location.hash.slice(1);
-  return id in ROUTES ? id : "board";
+  return id in ROUTES ? id : "week";
 }
 
 // ---------------------------------------------------------------------------
@@ -287,22 +287,24 @@ function buildContext(now) {
 let lastHtml = "";
 let lastRoute = "";
 let lastCtx = null;
+// Where Settings goes back to: the screen its gear was tapped on.
+let lastMain = "week";
 
 // Re-renders only what changed, keeping the scroll position and the focus.
-function paint(html, { glow = PLAIN_GLOW, title = "" } = {}) {
+// Only the screen area (.view) scrolls, never the page.
+function paint(screen, { tabs = "", glow = PLAIN_GLOW, title = "" } = {}) {
   root.style.setProperty("--glow", glow);
   document.title = title ? `${title} · pushboard` : "pushboard";
+  const html = `<main class="view">${screen}</main>${tabs}`;
   if (html === lastHtml) return;
   const current = route();
   const sameRoute = current === lastRoute;
-  const scroller = document.scrollingElement;
-  const scroll = scroller.scrollTop;
+  const scroll = root.querySelector(".view")?.scrollTop ?? 0;
   const focus = focusSelector(document.activeElement);
   root.innerHTML = html;
   lastHtml = html;
   lastRoute = current;
-  if (sameRoute) scroller.scrollTop = scroll;
-  else scroller.scrollTop = 0;
+  if (sameRoute && scroll) root.querySelector(".view").scrollTop = scroll;
   if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
 }
 
@@ -331,9 +333,9 @@ function render(now) {
   if (!ctx) return paint(renderLoading());
   lastCtx = ctx;
   const id = route();
-  const screen = { board: renderBoard, week: renderWeek, history: renderHistory, settings: renderSettings }[id](ctx);
-  const tabs = id === "settings" ? "" : tabbar(id);
-  paint(`<main class="view">${screen}</main>${tabs}`, { glow: leaderInfo(ctx).glow, title: ROUTES[id] });
+  if (id !== "settings") lastMain = id;
+  const screen = { board: renderBoard, week: renderWeek, history: renderHistory, settings: renderSettings }[id]({ ...ctx, back: lastMain });
+  paint(screen, { tabs: id === "settings" ? "" : tabbar(id), glow: leaderInfo(ctx).glow, title: ROUTES[id] });
   return ctx;
 }
 
@@ -544,8 +546,8 @@ const actions = {
   "switch-challenge": (arg) => {
     state.cid = arg;
     storage.set("pushboard:challenge", arg);
-    if (route() === "board") update();
-    else location.hash = "#board";
+    if (route() === "week") update();
+    else location.hash = "#week";
   },
   reload: () => location.reload(),
 };

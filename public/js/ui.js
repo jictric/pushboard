@@ -62,8 +62,8 @@ export function gearButton() {
 }
 
 const TABS = [
-  ["board", "Board", ICONS.board],
   ["week", "Week", ICONS.week],
+  ["board", "Board", ICONS.board],
   ["history", "History", ICONS.history],
 ];
 

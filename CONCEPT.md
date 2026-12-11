@@ -68,10 +68,11 @@ km, books, reps, …
 
 ## Views
 
-- The app opens on the board: total per member and gap to the leader, the combined total ("together
-  we made …"), and behind tabs the cumulative line chart per member, the weeks won and the breakdown
-  per source, per member
-- Current week: own entries and entry form, checkmarks of the other members, countdown to the reveal
+- The app opens on the current week: own entries and entry form, checkmarks of the other members,
+  countdown to the reveal. Tabs in this order: Week, Board, History
+- Board: total per member and gap to the leader, the combined total ("together we made …"), and
+  behind tabs the cumulative line chart per member, the weeks won and the breakdown per source, per
+  member
 - Reveal: plays once on each device after every reveal time. The amounts count up side by side, the
   lower ones stop, the highest wins the week. A change of leader happens on screen. It can be
   replayed from the history.

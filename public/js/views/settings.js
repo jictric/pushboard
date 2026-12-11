@@ -17,8 +17,11 @@ function period(challenge, weeks) {
   return `${from} to ${end}, ${plural(weeks.length, "week")}. Revealed every ${weekday} at ${timeLabel(first.revealAt, zone)}.`;
 }
 
+const BACK = { week: "Week", board: "Board", history: "History" };
+
+// back: the screen Settings was opened from, where its back link goes.
 export function renderSettings(ctx) {
-  const { challenge, weeks, challenges, cid, user, members } = ctx;
+  const { challenge, weeks, challenges, cid, user, members, back = "week" } = ctx;
   const me = members.find((m) => m.isMe);
 
   const others = Object.entries(challenges).filter(([id, c]) => id !== cid && c);
@@ -35,7 +38,7 @@ export function renderSettings(ctx) {
     : "";
 
   return `<section class="screen settings">
-    <a class="back" href="#board">${ICONS.back}Board</a>
+    <a class="back" href="#${back}">${ICONS.back}${BACK[back] ?? "Week"}</a>
     <h1 class="d page-title">Settings</h1>
 
     <div class="section-label">Challenge</div>
