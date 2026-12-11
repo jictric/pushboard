@@ -89,11 +89,14 @@
   display: none !important;
 }
 
-/* The page itself never scrolls or bounces, like an app. Only the screen
-   area does (.view), and only when its content is taller than the screen. */
+/* The page itself never scrolls or bounces, like an app: everything sits in
+   fixed layers (.app, the sheet, the reveal), so the page has nothing to
+   scroll. Only the screen area does (.view), and only when its content is
+   taller than the screen. No overflow: hidden and no position: fixed up
+   here: on the iPhone home screen the page is a status bar's height shorter
+   than the screen, and either of them would cut the bottom of the app off. */
 html,
 body {
-  overflow: hidden;
   overscroll-behavior: none;
 }
 
@@ -104,10 +107,7 @@ html {
   text-size-adjust: 100%;
 }
 
-/* Fixed, so the page itself has nothing to scroll or bounce on iOS. */
 body {
-  position: fixed;
-  inset: 0;
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -230,8 +230,9 @@ ol {
   flex-direction: column;
 }
 
+/* No tab bar here, so the bottom clears the home indicator itself. */
 .screen.settings {
-  padding-bottom: 16px;
+  padding-bottom: calc(16px + var(--bottom));
 }
 
 .tabbar {
