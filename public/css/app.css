@@ -83,17 +83,19 @@
    area does (.view), and only when its content is taller than the screen. */
 html,
 body {
-  height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
 }
 
 html {
+  height: 100%;
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
+/* Pinned to the screen's edges, not given a height: on the iPhone home
+   screen, under the translucent status bar, 100% falls short of the bottom. */
 body {
   position: fixed;
   inset: 0;
@@ -184,8 +186,8 @@ ol {
 /* ------------------------------------------------------------------ frame */
 
 .app {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
 }
