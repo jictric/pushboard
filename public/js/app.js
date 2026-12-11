@@ -585,10 +585,31 @@ function fitScreen() {
   document.documentElement.style.setProperty("--screen", fullScreen ? `${portrait ? long : short}px` : "");
 }
 
+// When the keyboard opens for an entry, iOS pans the whole screen up to make
+// room, and the app and the sheet slide away with it. --pan moves them back
+// by as much, and --visible fits the sheet into what is left above the
+// keyboard (see .app and .sheet-layer in app.css). Only while typing, so
+// zooming in with two fingers still works as usual.
+function followKeyboard() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const style = document.documentElement.style;
+  const typing = document.activeElement?.matches?.("input, textarea") ?? false;
+  const keyboard = typing && viewport.height < innerHeight - 120;
+  if (typing && viewport.offsetTop > 0) style.setProperty("--pan", `${Math.round(viewport.offsetTop)}px`);
+  else style.removeProperty("--pan");
+  if (keyboard) style.setProperty("--visible", `${Math.round(viewport.height)}px`);
+  else style.removeProperty("--visible");
+}
+
 async function boot() {
   document.documentElement.lang = language();
   fitScreen();
   addEventListener("resize", fitScreen);
+  window.visualViewport?.addEventListener("resize", followKeyboard);
+  window.visualViewport?.addEventListener("scroll", followKeyboard);
+  document.addEventListener("focusin", followKeyboard);
+  document.addEventListener("focusout", () => setTimeout(followKeyboard, 0));
   paint(renderLoading());
   try {
     config = (await import("../config.js")).default;

@@ -136,7 +136,7 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
     const parsed = parseAmount(amount.value, challenge);
     if (parsed.error) {
       showError(parsed.error);
-      amount.focus();
+      amount.focus({ preventScroll: true });
       return;
     }
     let sourceValue;
@@ -144,7 +144,7 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
       sourceValue = source.value.trim().replace(/\s+/g, " ");
       if (!sourceValue) {
         showError(t("sourceMissing", { label: challenge.source.label }));
-        source.focus();
+        source.focus({ preventScroll: true });
         return;
       }
     }
@@ -158,7 +158,7 @@ export function openSheet({ challenge, members, week, entry = null, revealed = f
 
   // Straight to the keyboard for a new entry. This runs inside the tap that
   // opened the sheet, which iOS needs before it shows the keyboard.
-  if (!entry) amount.focus();
+  if (!entry) amount.focus({ preventScroll: true });
   current = { close };
   return close;
 }

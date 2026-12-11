@@ -204,6 +204,14 @@ ol {
   flex-direction: column;
 }
 
+/* While the keyboard is open, iOS pans the screen up and every fixed layer
+   would slide away with it. app.js sets --pan to undo that and --visible to
+   the height left above the keyboard, so the sheet ends right on top of it. */
+.app,
+.sheet-layer {
+  transform: translateY(var(--pan, 0px));
+}
+
 /* The floodlight. */
 .app::before {
   content: "";
@@ -1262,7 +1270,7 @@ button.history-entry {
   top: 0;
   left: 0;
   right: 0;
-  height: var(--screen);
+  height: var(--visible, var(--screen));
   z-index: 20;
 }
 
