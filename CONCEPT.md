@@ -68,13 +68,23 @@ km, books, reps, …
 
 ## Views
 
-- Leaderboard: total per member and gap to the leader
-- Combined total ("together we made …")
-- Cumulative line chart per member over the weeks
+- The app opens on the board: total per member and gap to the leader, the combined total ("together
+  we made …"), and behind tabs the cumulative line chart per member, the weeks won and the breakdown
+  per source, per member
 - Current week: own entries and entry form, checkmarks of the other members, countdown to the reveal
-- Breakdown per source, per member
-- History of all revealed entries
-- Rules of the challenge
+- Reveal: plays once on each device after every reveal time. The amounts count up side by side, the
+  lower ones stop, the highest wins the week. A change of leader happens on screen. It can be
+  replayed from the history.
+- History of all revealed weeks and entries
+- Settings: the challenge, its rules, other challenges, sign out
+
+## Look
+
+- Dark, with white type. The only colour comes from the members: each has one, and whoever leads
+  lights the top of the screen in theirs.
+- Each member keeps one colour, the same on everyone's screen, so "the blue line" means the same
+  person for all. You are listed first, in your own colour.
+- Each view fits one phone screen without scrolling where possible.
 
 ## Example: first challenge
 
